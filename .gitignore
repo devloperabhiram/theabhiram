@@ -11,3 +11,6 @@ serviceAccount*.json
 
 # Node modules (if optional tooling used)
 node_modules
+
+.vercel
+.env*

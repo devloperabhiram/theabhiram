@@ -179,14 +179,18 @@ async function renderAdmins(el, ctx) {
       ${invites.length ? `
         <div class="p-table-wrap">
           <table class="p-table">
-            <thead><tr><th>Email</th><th>Role</th><th>Status</th><th>Expires</th></tr></thead>
+            <thead><tr><th>Email</th><th>Role</th><th>Status</th><th>Expires</th><th>Actions</th></tr></thead>
             <tbody>
               ${invites.map((i) => `
                 <tr>
-                  <td>${esc(i.email)}</td>
+                  <td><strong>${esc(i.email)}</strong>${i.displayName ? `<div style="font-size:0.74rem;color:var(--ink-tertiary);">${esc(i.displayName)}</div>` : ''}</td>
                   <td><span class="pill pill-mono">${esc(formatRole(i.role))}</span></td>
                   <td>${statusBadge(i.status || 'pending')}</td>
-                  <td style="font-family:var(--font-mono);font-size:0.74rem;">${esc(fmtTime(i.expiresAtMs))}</td>
+                  <td style="font-family:var(--font-mono);font-size:0.74rem;">${esc(fmtTime(i.expiresAt || i.expiresAtMs))}</td>
+                  <td style="white-space:nowrap;">
+                    <button type="button" class="btn btn-secondary btn-sm" data-inv-copy="${esc(i.role)}">Copy Link</button>
+                    ${i.status === 'pending' ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--status-danger);" data-inv-rev="${esc(i.id)}">Revoke</button>` : ''}
+                  </td>
                 </tr>
               `).join('')}
             </tbody>
@@ -195,6 +199,22 @@ async function renderAdmins(el, ctx) {
       ` : renderEmptyState({ icon: 'fas fa-envelope', title: 'No invitations recorded', desc: 'Invited accounts will appear here with real expiry tracking.' })}
     </div>
   `;
+
+  $$('[data-inv-copy]', el).forEach((b) => b.addEventListener('click', () => {
+    const r = b.getAttribute('data-inv-copy');
+    const path = r === 'developer' ? '/developer/' : r === 'super_admin' ? '/super-admin/' : '/admin/';
+    const link = `${window.location.origin}${path}`;
+    navigator.clipboard?.writeText(link).then(() => showToast(`Copied login link: ${link}`)).catch(() => showToast(link));
+  }));
+
+  $$('[data-inv-rev]', el).forEach((b) => b.addEventListener('click', async () => {
+    const id = b.getAttribute('data-inv-rev');
+    await ctx.fb.fsMod.updateDoc(ctx.fb.fsMod.doc(ctx.fb.db, 'invitations', id), {
+      status: 'revoked', revokedBy: ctx.user.uid, revokedAt: ctx.fb.fsMod.serverTimestamp(), updatedAt: ctx.fb.fsMod.serverTimestamp()
+    });
+    showToast('Invitation revoked.');
+    renderAdmins(el, ctx);
+  }));
 
   $('#adm-create-btn', el)?.addEventListener('click', () => {
     openModal({

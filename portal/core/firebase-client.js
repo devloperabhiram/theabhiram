@@ -4,6 +4,7 @@
    ========================================================================== */
 
 import { redactValue } from './ui.js';
+import { toLegacyPermFlags } from './rbac.js';
 
 const SDK_VER = '11.1.0';
 let cached = null;
@@ -141,6 +142,9 @@ export async function callAdminAPI(ctx, payload) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.ok) {
+    if (res.status === 503 || res.status === 404) {
+      return runSuperAdminClientFallback(ctx, payload);
+    }
     const safeMsg = res.status >= 500
       ? 'Internal error. Please try again later.'
       : (data.error || 'Something went wrong. Please try again after some time.');
@@ -150,6 +154,193 @@ export async function callAdminAPI(ctx, payload) {
     throw err;
   }
   return data;
+}
+
+/* Real Super Admin fallback via isolated secondary Auth app + Firestore/RTDB rules */
+async function runSuperAdminClientFallback(ctx, payload) {
+  const { config } = getFirebaseConfig();
+  const { db, rtdb, fsMod, dbMod, authMod } = ctx.fb;
+  const action = String(payload.action || '');
+  const nowMs = Date.now();
+  const serverTs = fsMod.serverTimestamp();
+
+  if (action === 'createUser') {
+    const email = String(payload.email || '').trim().toLowerCase();
+    const displayName = String(payload.displayName || '').trim().slice(0, 100);
+    const role = String(payload.role || 'admin');
+    const password = String(payload.password || '');
+    if (!email || !displayName || password.length < 8) {
+      throw new Error('Valid name, email, and 8+ character password are required.');
+    }
+
+    const { initializeApp, getApps, deleteApp } = await import(`https://www.gstatic.com/firebasejs/${SDK_VER}/firebase-app.js`);
+    const appName = `provisioner-${Date.now()}`;
+    const secApp = getApps().some((a) => a.name === appName)
+      ? getApps().find((a) => a.name === appName)
+      : initializeApp(config, appName);
+    const secAuth = authMod.getAuth(secApp);
+    if (authMod.setPersistence && authMod.inMemoryPersistence) {
+      await authMod.setPersistence(secAuth, authMod.inMemoryPersistence);
+    }
+
+    let newUid = '';
+    try {
+      const cred = await authMod.createUserWithEmailAndPassword(secAuth, email, password);
+      newUid = cred.user.uid;
+      await authMod.updateProfile(cred.user, { displayName }).catch(() => {});
+      await authMod.signOut(secAuth).catch(() => {});
+    } catch (err) {
+      await deleteApp(secApp).catch(() => {});
+      throw new Error(friendlyAuthError(err.code));
+    }
+    await deleteApp(secApp).catch(() => {});
+
+    const permissionsMatrix = role === 'admin' ? (payload.permissionsMatrix || {}) : {};
+    const permissions = role === 'super_admin'
+      ? { editContent: true, manageUsers: true, viewAuditLogs: true, publishContent: true, manageProjects: true, manageSkills: true, manageSettings: true, manageMedia: true }
+      : (role === 'developer'
+          ? { editContent: true, manageUsers: false, viewAuditLogs: false, publishContent: true, manageProjects: true, manageSkills: true, manageSettings: false, manageMedia: true }
+          : toLegacyPermFlags(permissionsMatrix));
+
+    const docData = {
+      uid: newUid,
+      email,
+      displayName,
+      role,
+      active: true,
+      status: 'active',
+      permissions,
+      permissionsMatrix,
+      createdAt: serverTs,
+      updatedAt: serverTs,
+      createdBy: ctx.user.uid
+    };
+    if (payload.designation) docData.designation = String(payload.designation).slice(0, 80);
+    if (payload.department) docData.department = String(payload.department).slice(0, 80);
+
+    await fsMod.setDoc(fsMod.doc(db, 'users', newUid), docData);
+    if (rtdb) {
+      await dbMod.set(dbMod.ref(rtdb, `userStatus/${newUid}`), { active: true, role, updatedAt: nowMs }).catch(() => {});
+      await dbMod.set(dbMod.ref(rtdb, `liveSync/permissionsVersion/${newUid}`), { version: 1, updatedAt: nowMs }).catch(() => {});
+    }
+    await writeAuditLog(ctx, { action: 'USER_CREATED', target: email, summary: `Created ${role} account for ${displayName}` });
+    return { ok: true, uid: newUid, email, role };
+  }
+
+  if (action === 'inviteUser') {
+    const email = String(payload.email || '').trim().toLowerCase();
+    const displayName = String(payload.displayName || '').trim().slice(0, 100);
+    const role = String(payload.role || 'admin');
+    const days = Math.max(1, Math.min(30, Number(payload.expiresDays) || 7));
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Valid email is required.');
+
+    const invRef = await fsMod.addDoc(fsMod.collection(db, 'invitations'), {
+      email,
+      displayName,
+      role,
+      status: 'pending',
+      expiresAt: fsMod.Timestamp.fromMillis(nowMs + days * 86_400_000),
+      createdBy: ctx.user.uid,
+      createdByEmail: ctx.user.email || '',
+      createdAt: serverTs,
+      updatedAt: serverTs
+    });
+    await writeAuditLog(ctx, { action: 'INVITATION_CREATED', target: email, summary: `Created ${role} invitation for ${email}` });
+    return { ok: true, invitationId: invRef.id };
+  }
+
+  if (action === 'toggleStatus' || action === 'toggleActive') {
+    const targetUid = String(payload.uid || '');
+    const status = action === 'toggleActive' ? (payload.active ? 'active' : 'inactive') : String(payload.status || 'inactive');
+    if (targetUid === ctx.user.uid && status !== 'active') throw new Error('Cannot deactivate your own account.');
+    const active = status === 'active';
+    const snap = await fsMod.getDoc(fsMod.doc(db, 'users', targetUid));
+    if (!snap.exists()) throw new Error('Account not found.');
+    const prev = snap.data();
+
+    await fsMod.updateDoc(fsMod.doc(db, 'users', targetUid), { active, status, updatedAt: serverTs });
+    if (rtdb) {
+      await dbMod.set(dbMod.ref(rtdb, `userStatus/${targetUid}`), { active, role: prev.role, updatedAt: nowMs }).catch(() => {});
+      await dbMod.set(dbMod.ref(rtdb, `liveSync/permissionsVersion/${targetUid}`), { version: nowMs, updatedAt: nowMs }).catch(() => {});
+    }
+    await writeAuditLog(ctx, {
+      action: status === 'suspended' ? 'USER_SUSPENDED' : active ? 'USER_ACTIVATED' : 'USER_DEACTIVATED',
+      target: prev.email || targetUid,
+      summary: `Changed status for ${prev.email || targetUid} to ${status}`
+    });
+    return { ok: true, uid: targetUid, status, active };
+  }
+
+  if (action === 'updatePermissions') {
+    const targetUid = String(payload.uid || '');
+    const permissionsMatrix = payload.permissionsMatrix || {};
+    const legacyPerms = toLegacyPermFlags(permissionsMatrix);
+    const expiryTs = {};
+    Object.entries(payload.permissionExpiry || {}).forEach(([mod, val]) => {
+      const ms = typeof val === 'number' ? val : Date.parse(val);
+      if (Number.isFinite(ms) && ms > 0) expiryTs[mod] = fsMod.Timestamp.fromMillis(ms);
+    });
+
+    let prevMatrix = {};
+    let targetEmail = targetUid;
+    await fsMod.runTransaction(db, async (tx) => {
+      const ref = fsMod.doc(db, 'users', targetUid);
+      const snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error('Account not found.');
+      const cur = snap.data();
+      prevMatrix = cur.permissionsMatrix || {};
+      targetEmail = cur.email || targetUid;
+      tx.update(ref, { permissionsMatrix, permissionExpiry: expiryTs, permissions: legacyPerms, updatedAt: serverTs });
+      tx.set(fsMod.doc(fsMod.collection(db, 'permissionHistory')), {
+        targetUid, targetEmail, actorUid: ctx.user.uid, actorEmail: ctx.user.email || '',
+        before: prevMatrix, after: permissionsMatrix, timestamp: serverTs, createdAtMs: nowMs
+      });
+    });
+    if (rtdb) await dbMod.set(dbMod.ref(rtdb, `liveSync/permissionsVersion/${targetUid}`), { version: nowMs, updatedAt: nowMs }).catch(() => {});
+    await writeAuditLog(ctx, { action: 'PERMISSIONS_UPDATED', target: targetEmail, summary: `Updated granular permissions for ${targetEmail}` });
+    return { ok: true, uid: targetUid };
+  }
+
+  if (action === 'updateUser') {
+    const targetUid = String(payload.uid || '');
+    const patch = { role: payload.role, updatedAt: serverTs };
+    if (payload.displayName) patch.displayName = String(payload.displayName).slice(0, 100);
+    ['designation', 'department', 'notes'].forEach((k) => {
+      if (typeof payload[k] === 'string') patch[k] = payload[k].slice(0, k === 'notes' ? 500 : 80);
+    });
+    await fsMod.updateDoc(fsMod.doc(db, 'users', targetUid), patch);
+    if (rtdb) await dbMod.set(dbMod.ref(rtdb, `userStatus/${targetUid}`), { active: true, role: patch.role, updatedAt: nowMs }).catch(() => {});
+    await writeAuditLog(ctx, { action: 'USER_UPDATED', target: targetUid, summary: `Updated account details (${patch.role})` });
+    return { ok: true, uid: targetUid };
+  }
+
+  if (action === 'deleteUser') {
+    const targetUid = String(payload.uid || '');
+    if (targetUid === ctx.user.uid) throw new Error('Cannot delete your own account.');
+    await fsMod.deleteDoc(fsMod.doc(db, 'users', targetUid));
+    if (rtdb) {
+      await dbMod.remove(dbMod.ref(rtdb, `userStatus/${targetUid}`)).catch(() => {});
+      await dbMod.remove(dbMod.ref(rtdb, `presence/${targetUid}`)).catch(() => {});
+    }
+    await writeAuditLog(ctx, { action: 'USER_DELETED', target: targetUid, summary: `Removed portal access for ${targetUid}` });
+    return { ok: true, uid: targetUid };
+  }
+
+  if (action === 'setLockdown') {
+    const lockdown = Boolean(payload.lockdown);
+    await fsMod.setDoc(fsMod.doc(db, 'systemConfig', 'security'), {
+      lockdown, reason: String(payload.reason || '').slice(0, 240), updatedAt: serverTs, updatedBy: ctx.user.uid
+    }, { merge: true });
+    if (rtdb) await dbMod.set(dbMod.ref(rtdb, 'liveSync/lockdown'), { active: lockdown, updatedAt: nowMs }).catch(() => {});
+    await writeAuditLog(ctx, { action: lockdown ? 'EMERGENCY_LOCKDOWN_ON' : 'EMERGENCY_LOCKDOWN_OFF', target: 'systemConfig/security', summary: lockdown ? 'Activated emergency lockdown' : 'Lifted emergency lockdown' });
+    return { ok: true, lockdown };
+  }
+
+  if (action === 'revokeSessions') {
+    throw new Error('Internal error. Please try again later.');
+  }
+
+  throw new Error('Something went wrong. Please try again after some time.');
 }
 
 /* Best-effort failed-login security event reporter (never logs passwords) */

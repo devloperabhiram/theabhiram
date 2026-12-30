@@ -140,11 +140,11 @@ exports.handler = async function (event) {
     });
   }
 
-  const { getFirestore } = require('firebase-admin/firestore');
+  const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
   const db = getFirestore(process.env.FIREBASE_FIRESTORE_DATABASE_ID || 'default');
   const rtdb = process.env.FIREBASE_DATABASE_URL ? admin.database() : null;
   const nowMs = Date.now();
-  const serverTs = admin.firestore.FieldValue.serverTimestamp();
+  const serverTs = FieldValue.serverTimestamp();
   const ip = event.headers['x-forwarded-for']?.split(',')[0]?.trim() || 'unknown';
 
   /* Unauthenticated rate-limited failed-login event logger (never logs secrets!) */
@@ -273,17 +273,18 @@ exports.handler = async function (event) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !VALID_ROLES.has(role)) {
         return jsonRes(422, { ok: false, error: 'Valid email and role required.' });
       }
+      const days = Math.max(1, Math.min(30, Number(body.expiresDays) || 7));
       const invRef = await db.collection('invitations').add({
         email,
         displayName,
         role,
         permissionsMatrix: role === 'admin' ? sanitizeMatrix(body.permissionsMatrix) : {},
         status: 'pending',
-        invitedBy: caller.uid,
-        invitedByEmail: caller.email || '',
+        expiresAt: Timestamp.fromMillis(nowMs + days * 86_400_000),
+        createdBy: caller.uid,
+        createdByEmail: caller.email || '',
         createdAt: serverTs,
-        createdAtMs: nowMs,
-        expiresAtMs: nowMs + (Number(body.expiresDays) || 7) * 86_400_000
+        updatedAt: serverTs
       });
       await writeAudit('INVITATION_CREATED', email, `Created ${role} invitation for ${email}`, null, { role, invitationId: invRef.id });
       return jsonRes(201, { ok: true, invitationId: invRef.id });
