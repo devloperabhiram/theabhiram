@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Abhiram Behera — Founder of AYTIN, Full-Stack Developer and Technology Entrepreneur from Bargarh, Odisha. Explore real projects, one-way journey timeline, interactive 3D skill cards, services, and verified recognition.">
+  <meta name="keywords" content="Abhiram Behera, AYTIN, Full-Stack Developer, Software Engineer, Technology Entrepreneur, Bargarh, Odisha, Portfolio">
+  <meta name="author" content="Abhiram Behera">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#E9F5FE">
+
+  <!-- Open Graph / Social Preview -->
+  <meta property="og:title" content="Abhiram Behera — Founder of AYTIN & Software Developer">
+  <meta property="og:description" content="Light Liquid Glass engineering portfolio featuring real projects, one-way animated journey, 3D skill cards, services, and verified recognition.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://abhirambehera.netlify.app/">
+  <meta property="og:image" content="https://abhirambehera.netlify.app/assets/profile.jpg">
+  <meta property="og:locale" content="en_IN">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Abhiram Behera — Founder of AYTIN & Software Developer">
+  <meta name="twitter:description" content="Developer, Technology Entrepreneur & Systems Builder from Bargarh, Odisha.">
+
+  <link rel="canonical" href="https://abhirambehera.netlify.app/">
+  <link rel="icon" type="image/jpeg" href="assets/profile.jpg">
+
+  <!-- Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Icon Library (Font Awesome 6, preserved from original project) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+
+  <!-- Compiled Tailwind CSS v4 + Centralized Design System & Modular Styles -->
+  <link rel="stylesheet" href="css/tailwind.css?v=4.0">
+  <link rel="stylesheet" href="css/tokens.css?v=4.0">
+  <link rel="stylesheet" href="css/base.css?v=4.0">
+  <link rel="stylesheet" href="css/sections.css?v=4.1">
+
+  <title>Abhiram Behera | Founder of AYTIN · Software Developer &amp; Technology Entrepreneur</title>
+
+  <!-- Truthful Structured Data (No alternate personal name exposed) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": "Abhiram Behera",
+    "jobTitle": "Founder of AYTIN, Software Developer & Technology Entrepreneur",
+    "email": "mailto:devloperabhiram@gmail.com",
+    "telephone": "+916372545510",
+    "address": {
+      "@type": "PostalAddress",
+      "addressLocality": "Bargarh",
+      "addressRegion": "Odisha",
+      "addressCountry": "IN"
+    },
+    "url": "https://abhirambehera.netlify.app/",
+    "image": "https://abhirambehera.netlify.app/assets/profile.jpg",
+    "sameAs": [
+      "https://www.linkedin.com/in/abhiram-behera-a3273a422",
+      "https://github.com/devloperabhiram",
+      "https://www.instagram.com/devloperabhiram",
+      "https://www.facebook.com/profile.php?id=61591886443872",
+      "https://x.com/devloperAbhiram"
+    ],
+    "knowsAbout": [
+      "Full-Stack Web Development",
+      "Software Architecture",
+      "Database Design",
+      "Workflow Automation",
+      "Python",
+      "Java",
+      "C and C++"
+    ],
+    "founderOf": {
+      "@type": "Organization",
+      "name": "AYTIN"
+    }
+  }
+  </script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+
+  <!-- Shared Metallic Gold AB Monogram SVG Definition -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="abGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#0C253A"/>
+        <stop offset="55%" stop-color="#0E76B4"/>
+        <stop offset="100%" stop-color="#2BB5E8"/>
+      </linearGradient>
+      <linearGradient id="abIceGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="55%" stop-color="#8CE8FF"/>
+        <stop offset="100%" stop-color="#29A7E6"/>
+      </linearGradient>
+    </defs>
+    <symbol id="ab-monogram" viewBox="0 0 88 54">
+      <path d="M8 48L26 6h9l18 42h-9.2l-3.8-9.4H21L17.2 48H8zm16.2-17.2h12.6L30.5 16 24.2 30.8z" fill="url(#abGoldGrad)"/>
+      <path d="M49 6h17.8c8.3 0 13.6 4.1 13.6 10.6 0 4.5-2.6 8.1-6.9 9.3 5.2 1.1 8.4 4.9 8.4 10.4C81.9 43.7 76 48 66.8 48H49V6zm9.2 16.9h7.6c3.8 0 5.9-1.7 5.9-4.7 0-2.9-2.1-4.5-5.9-4.5h-7.6v9.2zm0 17.5h8.6c4.3 0 6.5-1.8 6.5-5.1 0-3.2-2.3-5-6.6-5h-8.5v10.1z" fill="url(#abGoldGrad)"/>
+    </symbol>
+    <symbol id="ab-monogram-light" viewBox="0 0 88 54">
+      <path d="M8 48L26 6h9l18 42h-9.2l-3.8-9.4H21L17.2 48H8zm16.2-17.2h12.6L30.5 16 24.2 30.8z" fill="url(#abIceGrad)"/>
+      <path d="M49 6h17.8c8.3 0 13.6 4.1 13.6 10.6 0 4.5-2.6 8.1-6.9 9.3 5.2 1.1 8.4 4.9 8.4 10.4C81.9 43.7 76 48 66.8 48H49V6zm9.2 16.9h7.6c3.8 0 5.9-1.7 5.9-4.7 0-2.9-2.1-4.5-5.9-4.5h-7.6v9.2zm0 17.5h8.6c4.3 0 6.5-1.8 6.5-5.1 0-3.2-2.3-5-6.6-5h-8.5v10.1z" fill="url(#abIceGrad)"/>
+    </symbol>
+  </svg>
+
+  <!-- ====================================================================
+       FLOATING OBSIDIAN GLASS NAVIGATION
+       ==================================================================== -->
+  <header class="site-header" id="site-header">
+    <nav class="nav-shell" aria-label="Primary navigation">
+      <a href="#hero" class="nav-brand">
+        <span class="nav-monogram" aria-hidden="true">
+          <svg viewBox="0 0 88 54"><use href="#ab-monogram"/></svg>
+        </span>
+        <span class="nav-brand-divider" aria-hidden="true"></span>
+        <span class="nav-brand-text">
+          <span class="nav-brand-name">Abhiram Behera</span>
+          <span class="nav-brand-sub">Founder @ <strong>AYTIN</strong></span>
+        </span>
+      </a>
+
+      <div class="nav-links-wrap">
+        <div class="nav-active-pill" id="nav-active-pill" aria-hidden="true"></div>
+        <ul class="nav-links" id="nav-links"></ul>
+      </div>
+
+      <div class="nav-actions">
+        <button type="button" class="cmd-trigger-btn" data-cmd-open aria-label="Open quick navigation search (Ctrl+K)" title="Quick jump (Ctrl+K)">
+          <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+          <span class="cmd-label">Search...</span>
+          <span class="cmd-kbd">⌘K</span>
+        </button>
+        <button type="button" class="icon-btn" data-theme-toggle aria-label="Switch to dark mode" title="Toggle light / dark theme">
+          <i class="fas fa-moon" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="icon-btn nav-toggle" id="mobile-nav-open" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-drawer">
+          <i class="fas fa-bars" aria-hidden="true"></i>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Mobile Navigation Drawer -->
+  <div class="drawer-overlay" id="drawer-overlay"></div>
+  <aside class="mobile-drawer" id="mobile-drawer" aria-label="Mobile navigation" aria-hidden="true">
+    <div class="mobile-drawer-head">
+      <span style="font-weight:700;font-size:0.95rem;">Abhiram Behera</span>
+      <button type="button" class="icon-btn" id="mobile-nav-close" aria-label="Close navigation menu">
+        <i class="fas fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+    <ul class="mobile-nav-list" id="mobile-nav-list"></ul>
+    <div style="padding-top:1rem;border-top:1px solid var(--glass-border);display:flex;flex-direction:column;gap:0.55rem;">
+      <a href="assets/Abhiram_Behera_Resume.pdf" download="Abhiram_Behera_Resume.pdf" class="btn btn-primary btn-sm" style="width:100%;">
+        <i class="fas fa-file-arrow-down" aria-hidden="true"></i> Download Resume
+      </a>
+    </div>
+  </aside>
+
+  <main id="main-content">
+    <!-- ====================================================================
+         DIAGONAL SPLIT HERO (404 Ocean Light Theme + Real PNG Cutout)
+         ==================================================================== -->
+    <section class="hero-split" id="hero">
+      <div class="hero-diagonal-panel" aria-hidden="true"></div>
+      <canvas id="hero-canvas" aria-hidden="true"></canvas>
+
+      <div class="hero-split-container">
+        <div class="hero-left reveal visible">
+          <p class="hero-hi">Hi, I am</p>
+
+          <h1 class="hero-title">
+            <span class="hero-word">Abhiram</span> <span class="hero-word accent-word">Behera</span>
+          </h1>
+
+          <div class="hero-role-line" aria-live="polite">
+            <span class="prompt">&lt;/&gt;</span>
+            <span id="hero-typed-role">Full-Stack Developer</span>
+            <span class="hero-caret" aria-hidden="true"></span>
+          </div>
+
+          <p class="hero-copy">
+            Founder of <strong>AYTIN</strong> · Bargarh, Odisha · Top 30 Odisha Cohort. Building practical full-stack web applications, modular software systems, database architectures, and workflow automations.
+          </p>
+
+          <div class="hero-cta">
+            <a href="#projects" class="btn btn-primary magnetic">
+              <span>View Projects</span>
+              <i class="fas fa-arrow-right" aria-hidden="true"></i>
+            </a>
+            <a href="#contact" class="btn btn-secondary magnetic">
+              <span>Contact Me</span>
+              <i class="fas fa-envelope" aria-hidden="true"></i>
+            </a>
+            <a href="assets/Abhiram_Behera_Resume.pdf" class="btn btn-ghost" id="resume-download" download="Abhiram_Behera_Resume.pdf">
+              <i class="fas fa-file-arrow-down" aria-hidden="true"></i>
+              <span>Download Resume</span>
+            </a>
+          </div>
+
+          <div class="hero-socials" id="hero-socials" aria-label="Social profiles"></div>
+
+          <div class="hero-tech-strip" id="hero-tech-strip"></div>
+        </div>
+
+        <div class="hero-right">
+          <div class="hero-cutout-wrap">
+            <img src="assets/profile-cutout.png?v=4.0" alt="Abhiram Behera — Founder of AYTIN" class="hero-cutout-img" width="1024" height="1024" fetchpriority="high">
+            <div class="cutout-badge">
+              <i class="fas fa-location-dot" aria-hidden="true"></i>
+              <span>Bargarh, IN</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         ABOUT & VERIFIED HIGHLIGHTS
+         ==================================================================== -->
+    <section class="section section-alt" id="about">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow"><span class="dot"></span>About</span>
+          <h2 class="section-title">Practical engineering, founder mindset.</h2>
+          <p class="section-desc">Building software from clear first principles—focused on readable architecture, dependable data flows, and honest technical craftsmanship.</p>
+        </div>
+
+        <div class="about-grid">
+          <aside class="about-founder-card glass-panel spotlight reveal">
+            <div>
+              <div class="founder-mark">
+                <img src="assets/aytin-logo.jpg" alt="AYTIN logo" width="56" height="56" loading="lazy">
+              </div>
+              <h3>Founder of AYTIN</h3>
+              <p>Launched in 2026 to deliver modern web engineering, custom software solutions, workflow automation, and practical technology strategy for startups and growing businesses.</p>
+            </div>
+            <div class="about-meta-list">
+              <div class="about-meta-row">
+                <i class="fas fa-location-dot" aria-hidden="true"></i>
+                <div><strong>Location:</strong> Bargarh, Odisha, India</div>
+              </div>
+              <div class="about-meta-row">
+                <i class="fas fa-award" aria-hidden="true"></i>
+                <div><strong>Recognition:</strong> Top 30 Students of Odisha — Student to Entrepreneur Program, Infocity, Bhubaneswar (Team Leader, Bargarh)</div>
+              </div>
+              <div class="about-meta-row">
+                <i class="fas fa-graduation-cap" aria-hidden="true"></i>
+                <div><strong>Education:</strong> BCA (Pursuing) — Vedic Degree College, Sambalpur<br><span style="color:var(--ink-tertiary);font-size:0.79rem;">Higher Secondary (+2 Science — PCM with IT), Panchayat Higher Secondary School, Bargarh (CHSE Odisha)</span></div>
+              </div>
+              <div class="about-meta-row">
+                <i class="fas fa-language" aria-hidden="true"></i>
+                <div><strong>Languages:</strong> English, Hindi, Odia</div>
+              </div>
+            </div>
+          </aside>
+
+          <div class="about-story-card glass-panel spotlight reveal reveal-delay-1">
+            <p>I am <strong>Abhiram Behera</strong>, a developer and technology entrepreneur from <strong>Bargarh, Odisha</strong>. My work sits at the intersection of structured software engineering, web product development, database systems, and business-minded problem solving.</p>
+            <p>I began learning programming in <strong>2023</strong> with HTML, CSS, and JavaScript, then expanded into backend engineering, PHP/MySQL, Python, Java, C/C++, relational and real-time data modeling, Firebase Console services, and workflow automation with tools like n8n.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SIGNATURE ONE-WAY JOURNEY (Pipe & Staircase State Machine)
+         ==================================================================== -->
+    <section class="section" id="journey">
+      <div class="container">
+        <div class="section-header centered reveal">
+          <span class="section-eyebrow"><span class="dot"></span>Journey</span>
+          <p class="section-desc">Scroll downward to guide the sphere through each milestone along the translucent conduit. Completed segments lock permanently in deep charcoal—scrolling up never rewinds the journey.</p>
+        </div>
+
+        <div class="journey-stage" id="journey-stage">
+          <div class="journey-conduit-wrap" id="journey-conduit-wrap">
+            <div class="journey-pipe-track" id="journey-pipe-track" aria-hidden="true">
+              <div class="journey-pipe-fill" id="journey-pipe-fill"></div>
+            </div>
+            <div class="journey-ball" id="journey-ball" aria-hidden="true"></div>
+
+            <div class="journey-steps" id="journey-steps"></div>
+
+            <div class="journey-aperture-zone">
+              <div class="journey-hole" id="journey-hole" aria-hidden="true"></div>
+            </div>
+          </div>
+
+          <div class="journey-finale glass-panel" id="journey-finale">
+            <p><strong>Milestone chain complete.</strong> Every stage from 2023 foundations to founding AYTIN and Odisha Top 30 recognition stays locked in place—moving forward into deeper systems engineering.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         INTERACTIVE 3D FLIP SKILL CARDS + CODE RAIN
+         ==================================================================== -->
+    <section class="section section-alt" id="skills">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow"><span class="dot"></span>Skills &amp; Inventory</span>
+          <h2 class="section-title">Six core engineering domains.</h2>
+          <p class="section-desc">Covering web development, backend, databases, systems, Firebase Console services, and automation tooling. All proficiency values are currently reset to 0%.</p>
+          <span class="skills-hint"><i class="fas fa-hand-pointer" aria-hidden="true"></i> Click or press Enter on any card to flip in 3D &amp; trigger the code-token rain reveal.</span>
+        </div>
+
+        <div class="skills-grid" id="skills-grid"></div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         PROJECTS & CASE STUDIES
+         ==================================================================== -->
+    <section class="section" id="projects">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow"><span class="dot"></span>Projects &amp; Case Studies</span>
+          <h2 class="section-title">Documented builds &amp; architectures.</h2>
+          <p class="section-desc">Real builds documented in my resume. Select any card to inspect architecture, role, stack, and honest status.</p>
+        </div>
+
+        <div class="projects-toolbar">
+          <div class="filter-bar" id="project-filters" role="group" aria-label="Filter projects by category"></div>
+          <div class="search-wrap">
+            <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+            <input type="search" id="project-search" class="search-input" placeholder="Search projects or stack…" aria-label="Search projects">
+          </div>
+        </div>
+        <div class="projects-grid" id="projects-grid"></div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SERVICES / CAPABILITIES
+         ==================================================================== -->
+    <section class="section section-alt" id="services">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow"><span class="dot"></span>Capabilities</span>
+          <h2 class="section-title">Engineering &amp; consulting services.</h2>
+          <p class="section-desc">Focused software delivery spanning full-stack web engineering, APIs, database modeling, n8n automation, performance polish, and practical technology guidance.</p>
+        </div>
+
+        <div class="services-grid" id="services-grid"></div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         ACHIEVEMENTS & RECOGNITION
+         ==================================================================== -->
+    <section class="section" id="achievements">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow"><span class="dot"></span>Recognition</span>
+          <h2 class="section-title">Verified milestones &amp; leadership.</h2>
+          <p class="section-desc">Grounded strictly in documented achievements, entrepreneurship recognition, and academic background.</p>
+        </div>
+
+        <div class="achievements-grid" id="achievements-grid"></div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         CONTACT SECTION
+         ==================================================================== -->
+    <section class="section section-alt" id="contact">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow"><span class="dot"></span>Contact</span>
+          <h2 class="section-title">Let's build something reliable.</h2>
+          <p class="section-desc">Available for software engineering collaborations, web projects, workflow automation consulting, and technology discussions.</p>
+        </div>
+
+        <div class="contact-grid">
+          <div class="contact-info-card glass-panel reveal">
+            <div class="contact-row">
+              <div class="contact-row-main">
+                <div class="contact-row-icon" aria-hidden="true"><i class="fas fa-envelope"></i></div>
+                <div>
+                  <span class="contact-row-label">Email</span>
+                  <a href="mailto:devloperabhiram@gmail.com" class="contact-row-val">devloperabhiram@gmail.com</a>
+                </div>
+              </div>
+              <button type="button" class="icon-btn" data-copy="devloperabhiram@gmail.com" data-copy-label="Email" aria-label="Copy email address" title="Copy email">
+                <i class="fas fa-copy" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div class="contact-row">
+              <div class="contact-row-main">
+                <div class="contact-row-icon" aria-hidden="true"><i class="fas fa-phone"></i></div>
+                <div>
+                  <span class="contact-row-label">Phone</span>
+                  <a href="tel:+916372545510" class="contact-row-val">+91 6372545510</a>
+                </div>
+              </div>
+              <button type="button" class="icon-btn" data-copy="+91 6372545510" data-copy-label="Phone number" aria-label="Copy phone number" title="Copy phone">
+                <i class="fas fa-copy" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div class="contact-row">
+              <div class="contact-row-main">
+                <div class="contact-row-icon" aria-hidden="true"><i class="fas fa-location-dot"></i></div>
+                <div>
+                  <span class="contact-row-label">Location</span>
+                  <span class="contact-row-val">Bargarh, Odisha, India</span>
+                </div>
+              </div>
+            </div>
+            <div>
+              <span class="contact-row-label" style="margin-bottom:0.55rem;">Profiles</span>
+              <div class="hero-socials" id="contact-socials" style="margin-bottom:0;"></div>
+            </div>
+            <div class="contact-map">
+              <iframe title="Bargarh, Odisha location map" src="https://www.google.com/maps?q=Bargarh,+Odisha,+India&amp;z=13&amp;output=embed" width="100%" height="100%" style="border:0;background:var(--bg-subtle);" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+            </div>
+            <a href="https://www.google.com/maps?q=Bargarh,+Odisha,+India" target="_blank" rel="noopener noreferrer" style="font-family:var(--font-mono);font-size:0.74rem;color:var(--accent);display:inline-flex;align-items:center;gap:0.4rem;width:fit-content;">
+              <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> Open Bargarh, Odisha in Google Maps
+            </a>
+          </div>
+
+          <div class="contact-form-card glass-panel reveal reveal-delay-1">
+            <h3 style="font-size:var(--text-xl);font-weight:700;margin-bottom:0.35rem;">Send a message</h3>
+            <p style="font-size:0.86rem;color:var(--ink-tertiary);margin-bottom:1.35rem;">Use the form below to send a message, or reach out directly by email or phone.</p>
+
+            <form class="contact-form" id="contact-form" name="contact" method="POST" data-netlify="true" netlify-honeypot="website" novalidate>
+              <input type="hidden" name="form-name" value="contact">
+              <div class="form-honeypot" aria-hidden="true">
+                <label for="website">Leave this blank</label>
+                <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+              </div>
+
+              <div class="form-two-col">
+                <div class="form-group">
+                  <label for="cf-name">Full Name</label>
+                  <input class="field-input" id="cf-name" name="name" type="text" placeholder="Your name" required autocomplete="name">
+                  <div class="form-error" id="err-name" aria-live="polite"></div>
+                </div>
+                <div class="form-group">
+                  <label for="cf-email">Email Address</label>
+                  <input class="field-input" id="cf-email" name="email" type="email" placeholder="you@example.com" required autocomplete="email">
+                  <div class="form-error" id="err-email" aria-live="polite"></div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="cf-topic">Inquiry Topic</label>
+                <select class="field-select" id="cf-topic" name="topic">
+                  <option value="Full-Stack Web Development">Full-Stack Web Development</option>
+                  <option value="Backend / API & Database Design">Backend / API &amp; Database Design</option>
+                  <option value="n8n Workflow Automation">n8n Workflow Automation</option>
+                  <option value="Engineering Collaboration">Engineering Collaboration</option>
+                  <option value="Technology Consulting (AYTIN)">Technology Consulting (AYTIN)</option>
+                  <option value="General Inquiry">General Inquiry</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="cf-message">Message</label>
+                <textarea class="field-textarea" id="cf-message" name="message" placeholder="Tell me about your project, goals, or question…" required></textarea>
+                <div class="form-error" id="err-message" aria-live="polite"></div>
+              </div>
+
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.85rem;">
+                <button type="submit" class="btn btn-primary" id="contact-submit">
+                  <i class="fas fa-paper-plane" aria-hidden="true"></i>
+                  <span>Send Message</span>
+                </button>
+                <a href="mailto:devloperabhiram@gmail.com" class="btn btn-ghost btn-sm">Or email directly</a>
+              </div>
+
+              <div class="form-status" id="form-status" role="status" aria-live="polite"></div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ====================================================================
+       FOOTER
+       ==================================================================== -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <div class="nav-brand" style="margin-bottom:0.85rem;">
+            <span class="nav-monogram" aria-hidden="true">
+              <svg viewBox="0 0 88 54"><use href="#ab-monogram-light"/></svg>
+            </span>
+            <span class="nav-brand-name">Abhiram Behera</span>
+          </div>
+          <p>Founder of AYTIN · Developer &amp; Technology Entrepreneur from Bargarh, Odisha. Focused on practical software, clean systems architecture, and reliable execution.</p>
+        </div>
+
+        <div class="footer-col">
+          <h4>Navigate</h4>
+          <ul class="footer-links">
+            <li><a href="#hero">Home</a></li>
+            <li><a href="#about">About</a></li>
+            <li><a href="#journey">Journey</a></li>
+            <li><a href="#skills">Skills</a></li>
+            <li><a href="#projects">Projects</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Explore</h4>
+          <ul class="footer-links">
+            <li><a href="#services">Services</a></li>
+            <li><a href="#achievements">Recognition</a></li>
+            <li><a href="#contact">Contact</a></li>
+            <li><a href="assets/Abhiram_Behera_Resume.pdf" download="Abhiram_Behera_Resume.pdf">Resume (PDF)</a></li>
+            <li><a href="portal/">Portal</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Connect</h4>
+          <ul class="footer-links" id="footer-socials"></ul>
+          <p style="margin-top:0.85rem;font-family:var(--font-mono);font-size:0.75rem;color:var(--ink-tertiary);">
+            devloperabhiram@gmail.com<br>
+            +91 6372545510<br>
+            Bargarh, Odisha, India
+          </p>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <p>&copy; <span id="footer-year">2026</span> Abhiram Behera. All rights reserved.</p>
+        <p class="footer-quote">"Building the future, one line of code at a time."</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Deterministic Command Palette (Ctrl+K / Cmd+K Local Navigation) -->
+  <div class="cmd-backdrop" id="cmd-modal" role="dialog" aria-modal="true" aria-label="Quick navigation search" aria-hidden="true">
+    <div class="cmd-dialog">
+      <div class="cmd-input-row">
+        <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+        <input type="text" class="cmd-input" id="cmd-input" placeholder="Jump to section, project, skill, or action…" autocomplete="off" aria-label="Search portfolio">
+        <button type="button" class="icon-btn" id="cmd-close" aria-label="Close search" style="width:30px;height:30px;font-size:0.76rem;">
+          <i class="fas fa-xmark" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="cmd-list" id="cmd-list" role="listbox"></div>
+      <div class="cmd-foot">
+        <span>↑↓ Navigate · Enter Select</span>
+        <span>Esc Close · Local search</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Case Study Modal -->
+  <div class="modal-backdrop" id="case-study-modal" role="dialog" aria-modal="true" aria-labelledby="case-study-title" aria-hidden="true">
+    <div class="modal-dialog" id="case-study-body"></div>
+  </div>
+
+  <button type="button" class="back-to-top" id="back-to-top" aria-label="Back to top">
+    <i class="fas fa-arrow-up" aria-hidden="true"></i>
+  </button>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- GSAP & ScrollTrigger (optional enhancement; native fallback built into journey.js) -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js" defer></script>
+
+  <!-- Modular Classic Scripts (works over HTTP, Netlify, AND direct file://) -->
+  <script src="js/data.js?v=4.2" defer></script>
+  <script src="js/motion.js?v=4.0" defer></script>
+  <script src="js/journey.js?v=4.0" defer></script>
+  <script src="js/skills.js?v=4.0" defer></script>
+  <script src="js/projects.js?v=4.0" defer></script>
+  <script src="js/contact.js?v=4.1" defer></script>
+  <script src="js/command.js?v=4.0" defer></script>
+  <script src="js/app.js?v=4.0" defer></script>
+  <script src="js/firebase-config.js?v=1.3" defer></script>
+  <script type="module" src="js/live-sync.js?v=1.2"></script>
+</body>
+</html>

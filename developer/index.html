@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#E9F5FE">
+  <title>Developer Panel | Abhiram Behera</title>
+  <link rel="icon" type="image/jpeg" href="../assets/profile.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="../css/tokens.css?v=4.2">
+  <link rel="stylesheet" href="../css/base.css?v=4.2">
+  <link rel="stylesheet" href="../portal/portal.css?v=2.2">
+</head>
+<body class="portal-body" data-panel="developer">
+  <section class="auth-screen" id="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="auth-brand-left">
+          <div class="role-badge-icon dev"><i class="fas fa-code" aria-hidden="true"></i></div>
+          <div>
+            <h1>Abhiram Behera</h1>
+            <span id="auth-panel-badge">DEVELOPER WORKSPACE</span>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" id="auth-theme-toggle" aria-label="Toggle theme"><i class="fas fa-moon" aria-hidden="true"></i></button>
+      </div>
+
+      <div class="setup-banner hidden" id="firebase-setup-banner" role="alert">
+        <strong><i class="fas fa-circle-exclamation"></i> Internal error</strong><br>
+        Something went wrong. Please try again after some time.
+      </div>
+      <div class="p-alert" id="auth-alert" role="alert" aria-live="polite"></div>
+
+      <form id="login-form" novalidate>
+        <h2 class="auth-title" id="auth-panel-title" style="margin-bottom:1.1rem;">Developer Panel</h2>
+        <div class="p-field"><label for="login-email">Email Address</label><input class="p-input" id="login-email" type="email" autocomplete="email" placeholder="you@domain.com" required></div>
+        <div class="p-field">
+          <label for="login-password">Password</label>
+          <div class="p-input-wrap">
+            <input class="p-input" id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required style="padding-right:2.6rem;">
+            <button type="button" class="pw-toggle" id="pw-toggle" aria-label="Show password"><i class="fas fa-eye" aria-hidden="true"></i></button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary" id="login-btn" style="width:100%;"><i class="fas fa-right-to-bracket" aria-hidden="true"></i><span>Sign In</span></button>
+        <div class="auth-links">
+          <button type="button" class="auth-link" id="show-forgot-btn">Forgot password?</button>
+          <a href="../portal/" class="auth-link"><i class="fas fa-arrow-left" aria-hidden="true"></i> Portal Hub</a>
+        </div>
+      </form>
+
+      <form id="forgot-form" class="hidden" novalidate>
+        <h2 class="auth-title">Reset Password</h2>
+        <p class="auth-sub">Enter your registered email to receive a password-reset link.</p>
+        <div class="p-field"><label for="forgot-email">Registered Email</label><input class="p-input" id="forgot-email" type="email" autocomplete="email" placeholder="you@domain.com" required></div>
+        <button type="submit" class="btn btn-primary" id="forgot-btn" style="width:100%;"><i class="fas fa-paper-plane" aria-hidden="true"></i><span>Send Reset Link</span></button>
+        <div class="auth-links"><button type="button" class="auth-link" id="show-login-btn"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Sign In</button></div>
+      </form>
+    </div>
+  </section>
+
+  <div class="sb-overlay" id="sb-overlay"></div>
+  <div class="portal-shell hidden" id="portal-shell">
+    <aside class="portal-sidebar" id="portal-sidebar" aria-label="Developer navigation">
+      <a href="../" class="sb-brand">
+        <div class="role-badge-icon sm dev"><i id="sb-panel-icon" class="fas fa-code" aria-hidden="true"></i></div>
+        <div><strong id="sb-panel-title">Developer Console</strong><small id="sb-role-label">Developer</small></div>
+      </a>
+      <nav class="sb-nav" id="sb-nav"></nav>
+      <div class="sb-foot">
+        <a href="../" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="width:100%;"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> Public Portfolio</a>
+        <button type="button" class="btn btn-ghost btn-sm" id="logout-btn" style="width:100%;color:var(--status-danger);"><i class="fas fa-right-from-bracket" aria-hidden="true"></i> Sign Out</button>
+      </div>
+    </aside>
+    <div class="portal-main">
+      <header class="portal-topbar">
+        <div class="tb-left">
+          <button type="button" class="icon-btn sb-toggle" id="sb-toggle" aria-label="Open sidebar"><i class="fas fa-bars" aria-hidden="true"></i></button>
+          <h1 class="tb-title" id="topbar-title">Developer Dashboard</h1>
+        </div>
+        <div class="tb-right">
+          <span class="tb-user" id="tb-user-name"></span>
+          <span class="rtdb-pill"><span class="rtdb-dot" id="rtdb-dot"></span><span id="rtdb-label">Connecting</span></span>
+          <button type="button" class="icon-btn" id="portal-theme-toggle" aria-label="Toggle theme"><i class="fas fa-moon" aria-hidden="true"></i></button>
+        </div>
+      </header>
+      <main class="portal-content">
+        <div class="p-alert" id="portal-alert" role="status" aria-live="polite"></div>
+        <div class="setup-banner hidden" id="verify-banner">
+          <strong>Email not verified.</strong>
+          <button type="button" class="auth-link" id="resend-verify-btn" style="margin-left:0.5rem;">Resend verification email</button>
+        </div>
+        <div id="panel-view"></div>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="portal-modal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog" id="portal-modal-body"></div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="../js/data.js?v=4.2"></script>
+  <script src="../js/firebase-config.js?v=1.3"></script>
+  <script type="module" src="../portal/panels/developer.js?v=2.4"></script>
+</body>
+</html>

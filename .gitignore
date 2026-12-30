@@ -1,0 +1,13 @@
+# Local Netlify folder
+.netlify
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*firebase-adminsdk*.json
+serviceAccount*.json
+*service-account*.json
+
+# Node modules (if optional tooling used)
+node_modules

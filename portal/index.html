@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#E9F5FE">
+  <title>Management Portal | Abhiram Behera</title>
+  <link rel="icon" type="image/jpeg" href="../assets/profile.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="../css/tokens.css?v=4.2">
+  <link rel="stylesheet" href="../css/base.css?v=4.2">
+  <link rel="stylesheet" href="portal.css?v=2.0">
+</head>
+<body class="portal-body">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="pAbGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#0C253A"/>
+        <stop offset="55%" stop-color="#0E76B4"/>
+        <stop offset="100%" stop-color="#2BB5E8"/>
+      </linearGradient>
+    </defs>
+    <symbol id="p-ab" viewBox="0 0 88 54">
+      <path d="M8 48L26 6h9l18 42h-9.2l-3.8-9.4H21L17.2 48H8zm16.2-17.2h12.6L30.5 16 24.2 30.8z" fill="url(#pAbGrad)"/>
+      <path d="M49 6h17.8c8.3 0 13.6 4.1 13.6 10.6 0 4.5-2.6 8.1-6.9 9.3 5.2 1.1 8.4 4.9 8.4 10.4C81.9 43.7 76 48 66.8 48H49V6zm9.2 16.9h7.6c3.8 0 5.9-1.7 5.9-4.7 0-2.9-2.1-4.5-5.9-4.5h-7.6v9.2zm0 17.5h8.6c4.3 0 6.5-1.8 6.5-5.1 0-3.2-2.3-5-6.6-5h-8.5v10.1z" fill="url(#pAbGrad)"/>
+    </symbol>
+  </svg>
+
+  <main class="auth-screen">
+    <div class="role-hub-wrap">
+      <div class="auth-brand" style="margin-bottom:1.5rem;">
+        <div class="auth-brand-left">
+          <svg viewBox="0 0 88 54" aria-hidden="true"><use href="#p-ab"/></svg>
+          <div>
+            <h1>Abhiram Behera</h1>
+            <span>Management Portal Hub</span>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" id="hub-theme-toggle" aria-label="Toggle theme"><i class="fas fa-moon" aria-hidden="true"></i></button>
+      </div>
+
+      <h2 class="auth-title" style="margin-bottom:0.45rem;">Select your authorized workspace</h2>
+      <p class="auth-sub" style="margin-bottom:1.5rem;">Each panel enforces independent login and strict role authorization.</p>
+
+      <div class="role-hub-grid">
+        <a href="../super-admin/" class="role-hub-card">
+          <div class="role-badge-icon"><i class="fas fa-shield-halved" aria-hidden="true"></i></div>
+          <h3>Super Admin Panel</h3>
+          <p>Account lifecycle, 15-module permission matrix, approvals, immutable audit logs, security lockdown &amp; policies.</p>
+          <span class="role-hub-cta">Open <code>/super-admin/</code> <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+        </a>
+
+        <a href="../developer/" class="role-hub-card">
+          <div class="role-badge-icon dev"><i class="fas fa-code" aria-hidden="true"></i></div>
+          <h3>Developer Panel</h3>
+          <p>Full website CMS, draft/publish &amp; version history, design tokens, SEO, media, live health probes &amp; diagnostics.</p>
+          <span class="role-hub-cta">Open <code>/developer/</code> <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+        </a>
+
+        <a href="../admin/" class="role-hub-card">
+          <div class="role-badge-icon adm"><i class="fas fa-user-lock" aria-hidden="true"></i></div>
+          <h3>Admin Panel</h3>
+          <p>Restricted workspace dynamically scoped to your exact assigned module and action permissions.</p>
+          <span class="role-hub-cta">Open <code>/admin/</code> <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+        </a>
+      </div>
+
+      <div class="auth-links" style="margin-top:1.5rem;justify-content:center;">
+        <a href="../" class="auth-link"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Public Portfolio</a>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initTheme } from './core/ui.js';
+    initTheme(['#hub-theme-toggle']);
+  </script>
+</body>
+</html>

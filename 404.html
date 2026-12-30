@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#E9F5FE">
+  <title>404 — Page Slipped Into the Ocean | Abhiram Behera</title>
+  <link rel="icon" type="image/jpeg" href="assets/profile.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --sky-top: #F2F8FE;
+      --sky-mid: #FFFFFF;
+      --sky-horizon: #CBE7F6;
+      --ink: #0C253A;
+      --ink-soft: #3D5B72;
+      --aqua: #55D6FF;
+      --aqua-deep: #1582C4;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 36%, var(--sky-horizon) 44%, #0B3A5E 45%, #071F36 100%);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .scene {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    /* ---------------- SKY & SUN GLOW ---------------- */
+    .sky {
+      position: absolute;
+      inset: 0 0 54% 0;
+      background:
+        radial-gradient(ellipse 52% 46% at var(--sun-x, 50%) 100%, rgba(255, 255, 255, 0.96) 0%, rgba(190, 232, 252, 0.55) 45%, transparent 78%),
+        linear-gradient(180deg, #E8F4FC 0%, #F7FBFF 52%, #E2F2FB 100%);
+      z-index: 1;
+      transition: background-position 0.2s linear;
+    }
+
+    .sun-bloom {
+      position: absolute;
+      left: var(--sun-x, 50%);
+      bottom: -26px;
+      width: clamp(220px, 42vw, 540px);
+      height: 92px;
+      transform: translateX(-50%);
+      background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.95) 0%, rgba(173, 230, 255, 0.45) 50%, transparent 76%);
+      filter: blur(8px);
+      pointer-events: none;
+      animation: sun-breathe 5.5s ease-in-out infinite;
+    }
+    @keyframes sun-breathe {
+      0%, 100% { opacity: 0.82; transform: translateX(-50%) scaleX(1); }
+      50% { opacity: 1; transform: translateX(-50%) scaleX(1.08); }
+    }
+
+    /* Subtle drifting sky wisps */
+    .cloud {
+      position: absolute;
+      border-radius: 999px;
+      background: radial-gradient(ellipse, rgba(255,255,255,0.85), rgba(220,242,255,0));
+      pointer-events: none;
+      filter: blur(18px);
+      opacity: 0.7;
+    }
+    .cloud-1 { width: 42vw; height: 90px; top: 8%; left: -10%; animation: drift 28s linear infinite; }
+    .cloud-2 { width: 34vw; height: 70px; top: 18%; right: -12%; animation: drift-rev 34s linear infinite; }
+    @keyframes drift { 0% { transform: translateX(0); } 100% { transform: translateX(120vw); } }
+    @keyframes drift-rev { 0% { transform: translateX(0); } 100% { transform: translateX(-120vw); } }
+
+    /* ---------------- HERO COPY & GLOSSY AQUA CTA ---------------- */
+    .copy-layer {
+      position: relative;
+      z-index: 20;
+      padding: clamp(2.1rem, 6.2vh, 4.75rem) 1.25rem 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .headline {
+      font-size: clamp(1.75rem, 4.2vw, 3.15rem);
+      font-weight: 800;
+      letter-spacing: -0.038em;
+      line-height: 1.09;
+      color: var(--ink);
+      max-width: 17ch;
+      margin-bottom: clamp(1rem, 2.2vh, 1.45rem);
+      opacity: 0;
+      transform: translateY(18px);
+      animation: rise-in 0.85s var(--ease-out) 0.1s forwards;
+    }
+
+    .home-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.48rem;
+      min-height: 44px;
+      padding: 0.65rem 1.65rem;
+      border-radius: 999px;
+      text-decoration: none;
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #062941;
+      background:
+        linear-gradient(180deg, rgba(226, 250, 255, 0.96) 0%, rgba(128, 224, 255, 0.92) 52%, rgba(76, 198, 245, 0.94) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow:
+        0 10px 26px rgba(21, 130, 196, 0.24),
+        0 2px 6px rgba(12, 37, 58, 0.08),
+        inset 0 2px 2px rgba(255, 255, 255, 0.95),
+        inset 0 -3px 8px rgba(11, 128, 196, 0.28);
+      position: relative;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(14px);
+      animation: rise-in 0.85s var(--ease-out) 0.24s forwards;
+      transition: transform 0.24s var(--ease-out), box-shadow 0.24s var(--ease-out), filter 0.24s;
+    }
+    .home-btn::before {
+      content: '';
+      position: absolute;
+      inset: 2px 10% auto 10%;
+      height: 42%;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.08));
+      pointer-events: none;
+    }
+    .home-btn:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow:
+        0 14px 32px rgba(21, 130, 196, 0.34),
+        inset 0 2px 2px rgba(255, 255, 255, 0.98),
+        inset 0 -3px 10px rgba(11, 128, 196, 0.36);
+      filter: brightness(1.03);
+    }
+    .home-btn:active { transform: translateY(0) scale(0.97); }
+    .home-btn:focus-visible { outline: 2px solid #0B6FA8; outline-offset: 3px; }
+
+    .ripple-hint {
+      margin-top: 0.72rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.04em;
+      color: rgba(12, 37, 58, 0.52);
+      opacity: 0;
+      animation: rise-in 0.9s var(--ease-out) 0.55s forwards;
+    }
+
+    @keyframes rise-in {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ---------------- DEEP OCEAN BACKDROP ---------------- */
+    .ocean-backdrop {
+      position: absolute;
+      inset: 42% 0 0 0;
+      background:
+        radial-gradient(ellipse 68% 45% at var(--sun-x, 50%) 0%, rgba(112, 208, 248, 0.52) 0%, rgba(16, 98, 152, 0.45) 45%, rgba(6, 35, 62, 0.96) 100%),
+        linear-gradient(180deg, #0D5E96 0%, #093B66 42%, #07223B 78%, #041524 100%);
+      z-index: 2;
+      overflow: hidden;
+    }
+
+    /* Volumetric sun rays under water */
+    .god-rays {
+      position: absolute;
+      inset: -10% -10% 10% -10%;
+      background:
+        conic-gradient(from 180deg at var(--sun-x, 50%) -8%,
+          transparent 0deg, rgba(168, 232, 255, 0.14) 10deg, transparent 22deg,
+          rgba(168, 232, 255, 0.09) 34deg, transparent 48deg,
+          rgba(210, 246, 255, 0.16) 62deg, transparent 74deg,
+          rgba(140, 220, 255, 0.08) 92deg, transparent 110deg);
+      filter: blur(8px);
+      transform-origin: 50% 0%;
+      animation: ray-sway 9s ease-in-out infinite alternate;
+      mix-blend-mode: screen;
+      pointer-events: none;
+    }
+    @keyframes ray-sway {
+      0% { transform: skewX(-4deg) scaleX(0.98); opacity: 0.72; }
+      100% { transform: skewX(4deg) scaleX(1.04); opacity: 1; }
+    }
+
+    /* ---------------- CRACKED GLACIAL ICE FLOOR ---------------- */
+    .ice-floor {
+      position: absolute;
+      left: -4%;
+      right: -4%;
+      bottom: -2%;
+      height: clamp(130px, 27vh, 255px);
+      z-index: 4;
+      pointer-events: none;
+      transform: translate3d(calc(var(--px, 0) * -14px), 0, 0);
+      transition: transform 0.18s ease-out;
+    }
+    .ice-floor svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ---------------- 3D GLACIAL ICE 404 TYPOGRAPHY ---------------- */
+    .ice-404-stage {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: clamp(136px, 20vh, 188px);
+      z-index: 7;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+      perspective: 1100px;
+    }
+
+    .ice-cluster {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate3d(calc(var(--px, 0) * 16px), calc(var(--py, 0) * 5px), 0)
+                 rotateY(calc(var(--px, 0) * 6deg))
+                 rotateX(calc(var(--py, 0) * -3deg));
+      transition: transform 0.14s ease-out;
+    }
+
+    .ice-digits {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: clamp(0.15rem, 1.3vw, 0.7rem);
+      filter: drop-shadow(0 16px 24px rgba(4, 22, 40, 0.58));
+    }
+
+    .ice-digit {
+      pointer-events: auto;
+      cursor: pointer;
+      display: inline-block;
+      font-size: clamp(5.8rem, 18.5vw, 14.2rem);
+      font-weight: 800;
+      line-height: 0.86;
+      letter-spacing: -0.055em;
+      position: relative;
+      color: transparent;
+      background:
+        radial-gradient(circle at 28% 22%, rgba(255, 255, 255, 0.96) 0%, rgba(206, 240, 255, 0.62) 22%, transparent 45%),
+        radial-gradient(circle at 72% 76%, rgba(164, 226, 255, 0.78) 0%, rgba(84, 158, 212, 0.4) 36%, transparent 64%),
+        repeating-linear-gradient(128deg, rgba(255,255,255,0.32) 0px, rgba(255,255,255,0.32) 2px, transparent 2px, transparent 20px),
+        linear-gradient(162deg, rgba(242, 251, 255, 0.92) 0%, rgba(176, 222, 248, 0.64) 38%, rgba(122, 188, 232, 0.48) 68%, rgba(235, 249, 255, 0.86) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-stroke: 1.8px rgba(235, 249, 255, 0.8);
+      text-shadow:
+        0 0 28px rgba(174, 232, 255, 0.42),
+        0 -2px 12px rgba(255, 255, 255, 0.5);
+      will-change: transform;
+      transition: filter 0.25s var(--ease-out);
+    }
+    .ice-digit:hover {
+      filter: brightness(1.16) drop-shadow(0 0 20px rgba(154, 232, 255, 0.6));
+    }
+    .ice-digit:nth-child(1) { transform: translateY(var(--d0-y, 0px)) rotate(calc(-5deg + var(--d0-r, 0deg))); }
+    .ice-digit:nth-child(2) { transform: translateY(var(--d1-y, -3px)) rotate(var(--d1-r, 0deg)) scale(1.03); }
+    .ice-digit:nth-child(3) { transform: translateY(var(--d2-y, 0px)) rotate(calc(5deg + var(--d2-r, 0deg))); }
+
+    /* True downward mirror reflection cast onto the cracked ice-shelf floor */
+    .ice-reflection {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: clamp(0.15rem, 1.3vw, 0.7rem);
+      transform-origin: center bottom;
+      transform: translateY(6px) scaleY(-0.62) skewX(-3deg);
+      opacity: 0.36;
+      filter: blur(1.8px);
+      mask-image: linear-gradient(180deg, transparent 10%, rgba(0, 0, 0, 0.95) 100%);
+      -webkit-mask-image: linear-gradient(180deg, transparent 10%, rgba(0, 0, 0, 0.95) 100%);
+      pointer-events: none;
+    }
+    .ice-reflection span {
+      display: inline-block;
+      font-size: clamp(5.8rem, 18.5vw, 14.2rem);
+      font-weight: 800;
+      line-height: 0.86;
+      letter-spacing: -0.055em;
+      color: #DDF5FF;
+    }
+    .ice-reflection span:nth-child(1) { transform: rotate(-5deg); }
+    .ice-reflection span:nth-child(2) { transform: scale(1.03); }
+    .ice-reflection span:nth-child(3) { transform: rotate(5deg); }
+
+    /* ---------------- LIVE PHYSICS WATER CANVAS ---------------- */
+    #ocean-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    /* Subtle frosted tint over deep water behind text dock */
+    .surface-caustics {
+      position: absolute;
+      inset: 42% 0 auto 0;
+      height: 46px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), transparent);
+      filter: blur(6px);
+      z-index: 11;
+      pointer-events: none;
+    }
+
+    /* ---------------- BOTTOM GLASS DOCK PILL ---------------- */
+    .glass-dock {
+      position: fixed;
+      left: 50%;
+      bottom: max(1.1rem, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 30;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      padding: 0.34rem;
+      border-radius: 999px;
+      background: rgba(14, 42, 66, 0.44);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 12px 30px rgba(3, 18, 34, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      max-width: calc(100vw - 1.5rem);
+      pointer-events: auto;
+    }
+    .glass-dock a {
+      text-decoration: none;
+      color: rgba(235, 247, 255, 0.86);
+      font-size: 0.82rem;
+      font-weight: 500;
+      padding: 0.44rem 0.98rem;
+      border-radius: 999px;
+      white-space: nowrap;
+      transition: background 0.2s var(--ease-out), color 0.2s, transform 0.2s;
+    }
+    .glass-dock a:hover {
+      background: rgba(255, 255, 255, 0.16);
+      color: #FFFFFF;
+    }
+    .glass-dock a.active {
+      background: rgba(255, 255, 255, 0.94);
+      color: #0B253A;
+      font-weight: 700;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+    }
+
+    @media (max-width: 520px) {
+      .glass-dock a { padding: 0.4rem 0.7rem; font-size: 0.76rem; }
+      .ice-404-stage { bottom: clamp(92px, 16vh, 140px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .cloud, .sun-bloom, .god-rays { animation: none !important; }
+      .headline, .home-btn, .ripple-hint { opacity: 1 !important; transform: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="scene" id="scene" aria-label="404 page with interactive ocean water">
+    <!-- Bright Icy Sky -->
+    <div class="sky" aria-hidden="true">
+      <div class="cloud cloud-1"></div>
+      <div class="cloud cloud-2"></div>
+      <div class="sun-bloom"></div>
+    </div>
+
+    <!-- Headline & Aqua Glass Pill Button -->
+    <header class="copy-layer">
+      <h1 class="headline">Oops. This page slipped into the ocean.</h1>
+      <a href="/" class="home-btn" id="home-btn">Back to Home</a>
+      <p class="ripple-hint">Move or tap anywhere to ripple the water</p>
+    </header>
+
+    <!-- Deep Ocean & Volumetric Light Shafts -->
+    <div class="ocean-backdrop" aria-hidden="true">
+      <div class="god-rays"></div>
+    </div>
+
+    <!-- Cracked Glacial Ice Floor (SVG perspective slabs + refracting fissures) -->
+    <div class="ice-floor" aria-hidden="true">
+      <svg viewBox="0 0 1440 280" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="iceBase" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#6FAED2" stop-opacity="0.58"/>
+            <stop offset="28%" stop-color="#3E769D" stop-opacity="0.72"/>
+            <stop offset="70%" stop-color="#1E4668" stop-opacity="0.88"/>
+            <stop offset="100%" stop-color="#0B2236" stop-opacity="0.98"/>
+          </linearGradient>
+          <linearGradient id="iceTopLight" x1="50%" y1="0%" x2="50%" y2="100%">
+            <stop offset="0%" stop-color="#DDF6FF" stop-opacity="0.65"/>
+            <stop offset="100%" stop-color="#6AA9CE" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <!-- Main cracked shelf surface -->
+        <path d="M0 95 L220 72 L470 86 L720 68 L980 84 L1230 70 L1440 90 L1440 280 L0 280 Z" fill="url(#iceBase)"/>
+        <!-- Specular rim highlights -->
+        <path d="M0 95 L220 72 L470 86 L720 68 L980 84 L1230 70 L1440 90 L1440 120 L0 120 Z" fill="url(#iceTopLight)"/>
+        <!-- Perspective Glacial Cracks / Fissures -->
+        <g stroke="#041524" stroke-width="5" stroke-linejoin="round" fill="none" opacity="0.82">
+          <path d="M120 96 L360 154 L490 280"/>
+          <path d="M360 154 L140 232 L0 250"/>
+          <path d="M620 82 L545 162 L410 218"/>
+          <path d="M545 162 L710 228 L800 280"/>
+          <path d="M980 88 L1065 164 L1260 222 L1440 264"/>
+          <path d="M1065 164 L885 248 L840 280"/>
+        </g>
+        <!-- Bright icy fracture edge highlights -->
+        <g stroke="#D6F4FF" stroke-width="1.3" fill="none" opacity="0.48">
+          <path d="M122 93 L362 151 L492 277"/>
+          <path d="M360 150 L140 229"/>
+          <path d="M622 79 L547 159 L412 215"/>
+          <path d="M982 85 L1067 161 L1262 219"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Floating Translucent Glacial-Ice 404 Centerpiece -->
+    <div class="ice-404-stage" id="ice-stage">
+      <div class="ice-cluster">
+        <div class="ice-digits" id="ice-digits" role="img" aria-label="404">
+          <span class="ice-digit" data-digit="0">4</span>
+          <span class="ice-digit" data-digit="1">0</span>
+          <span class="ice-digit" data-digit="2">4</span>
+        </div>
+        <div class="ice-reflection" aria-hidden="true">
+          <span>4</span><span>0</span><span>4</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Interactive Spring-Damper Ocean Surface, Splash Droplets & Rising Bubbles -->
+    <canvas id="ocean-canvas" aria-hidden="true"></canvas>
+    <div class="surface-caustics" aria-hidden="true"></div>
+
+    <!-- Frosted Bottom Glass Navigation Dock -->
+    <nav class="glass-dock" aria-label="Quick navigation">
+      <a href="/">Home</a>
+      <a href="/#about">About</a>
+      <a href="/#projects">Projects</a>
+      <a href="/#contact">Contact</a>
+    </nav>
+  </main>
+
+  <script>
+    (function () {
+      const scene = document.getElementById('scene');
+      const canvas = document.getElementById('ocean-canvas');
+      const ctx = canvas.getContext('2d');
+      const digits = Array.from(document.querySelectorAll('.ice-digit'));
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let DPR = Math.min(window.devicePixelRatio || 1, 2);
+      const WATER_RATIO = 0.43; // horizon sits gracefully below CTA
+
+      // Real 1D shallow-water spring-damper simulation
+      const N = 136;
+      const springs = Array.from({ length: N }, () => ({ h: 0, v: 0 }));
+      const leftDeltas = new Float32Array(N);
+      const rightDeltas = new Float32Array(N);
+      const TENSION = 0.026;
+      const DAMPING = 0.028;
+      const SPREAD = 0.24;
+
+      // Bubbles rising inside water & splash droplets arcing above
+      const bubbles = [];
+      const droplets = [];
+
+      function seedAmbientBubbles() {
+        bubbles.length = 0;
+        const count = W < 600 ? 22 : 42;
+        for (let i = 0; i < count; i++) {
+          bubbles.push(makeBubble(
+            Math.random() * W,
+            H * WATER_RATIO + Math.random() * (H * (1 - WATER_RATIO)),
+            false
+          ));
+        }
+      }
+
+      function makeBubble(x, y, burst) {
+        return {
+          x,
+          y,
+          r: burst ? 2.5 + Math.random() * 6.5 : 1.6 + Math.random() * 7.5,
+          vy: -(burst ? 45 + Math.random() * 85 : 16 + Math.random() * 34),
+          wobbleAmp: 0.4 + Math.random() * 1.4,
+          wobbleFreq: 1.4 + Math.random() * 2.2,
+          phase: Math.random() * Math.PI * 2,
+          alpha: 0.35 + Math.random() * 0.5
+        };
+      }
+
+      function spawnSplash(x, power = 1) {
+        const clampedX = Math.max(0, Math.min(W, x));
+        const idx = Math.floor((clampedX / W) * (N - 1));
+        const strength = Math.min(34, 15 * power);
+        for (let k = -4; k <= 4; k++) {
+          const j = idx + k;
+          if (j >= 0 && j < N) {
+            const falloff = Math.cos((k / 5) * (Math.PI / 2));
+            springs[j].v += strength * falloff;
+          }
+        }
+        // Surface droplets leaping up
+        const dropCount = Math.min(16, Math.round(7 * power));
+        const baseY = H * WATER_RATIO;
+        for (let i = 0; i < dropCount; i++) {
+          droplets.push({
+            x: clampedX + (Math.random() - 0.5) * 28,
+            y: baseY - 2,
+            vx: (Math.random() - 0.5) * 140 * power,
+            vy: -(110 + Math.random() * 165) * Math.min(1.4, power),
+            r: 1.8 + Math.random() * 3.4,
+            alpha: 0.9
+          });
+        }
+        // Rising bubble burst under impact
+        const bubbleCount = Math.min(14, Math.round(6 * power));
+        for (let i = 0; i < bubbleCount; i++) {
+          bubbles.push(makeBubble(
+            clampedX + (Math.random() - 0.5) * 60,
+            baseY + 26 + Math.random() * 130,
+            true
+          ));
+        }
+        while (bubbles.length > 105) bubbles.shift();
+      }
+
+      function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = W * DPR;
+        canvas.height = H * DPR;
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        seedAmbientBubbles();
+      }
+      resize();
+      window.addEventListener('resize', resize, { passive: true });
+
+      // Pointer & Touch real-time water interaction + parallax
+      let lastPX = null;
+      let targetPx = 0, targetPy = 0, curPx = 0, curPy = 0;
+
+      function handleMove(clientX, clientY) {
+        const nx = (clientX / W) * 2 - 1;
+        const ny = (clientY / H) * 2 - 1;
+        targetPx = nx;
+        targetPy = ny;
+        scene.style.setProperty('--sun-x', `${Math.max(18, Math.min(82, (clientX / W) * 100)).toFixed(1)}%`);
+
+        if (!prefersReduced) {
+          const speed = lastPX === null ? 0 : Math.abs(clientX - lastPX);
+          const idx = Math.floor(Math.max(0, Math.min(W, clientX)) / W * (N - 1));
+          const push = Math.min(6.5, speed * 0.12 + 0.5);
+          springs[idx].v += push * (clientY > H * WATER_RATIO - 40 ? 1.15 : 0.45);
+          if (speed > 26 && Math.random() < 0.35) spawnSplash(clientX, 0.55);
+        }
+        lastPX = clientX;
+      }
+
+      scene.addEventListener('pointermove', (e) => handleMove(e.clientX, e.clientY), { passive: true });
+      scene.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('a')) return;
+        spawnSplash(e.clientX, e.target.closest('.ice-digit') ? 1.45 : 1.05);
+      });
+      scene.addEventListener('pointerleave', () => { lastPX = null; targetPx = 0; targetPy = 0; });
+
+      // Clickable ice digits send a big underwater bubble burst
+      digits.forEach((d, idx) => {
+        d.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const rect = d.getBoundingClientRect();
+          spawnSplash(rect.left + rect.width / 2, 1.55);
+          d.animate([
+            { transform: 'translateY(0) scale(1)' },
+            { transform: 'translateY(14px) scale(0.95)' },
+            { transform: 'translateY(-6px) scale(1.03)' },
+            { transform: 'translateY(0) scale(1)' }
+          ], { duration: 640, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+        });
+      });
+
+      function stepPhysics(t, dt) {
+        const baseWaveSpeed = t * 0.0011;
+        for (let i = 0; i < N; i++) {
+          // Gentle natural ocean swell keeps surface alive
+          const swell =
+            Math.sin(i * 0.12 + baseWaveSpeed * 1.4) * 3.8 +
+            Math.sin(i * 0.055 - baseWaveSpeed * 0.9) * 5.2 +
+            Math.cos(i * 0.23 + baseWaveSpeed * 2.1) * 1.6;
+          const x = swell - springs[i].h;
+          springs[i].v += TENSION * x - DAMPING * springs[i].v;
+          springs[i].h += springs[i].v;
+        }
+
+        // Propagate ripples cleanly across neighbors
+        for (let pass = 0; pass < 4; pass++) {
+          for (let i = 0; i < N; i++) {
+            if (i > 0) {
+              leftDeltas[i] = SPREAD * (springs[i].h - springs[i - 1].h);
+              springs[i - 1].v += leftDeltas[i];
+            }
+            if (i < N - 1) {
+              rightDeltas[i] = SPREAD * (springs[i].h - springs[i + 1].h);
+              springs[i + 1].v += rightDeltas[i];
+            }
+          }
+          for (let i = 0; i < N; i++) {
+            if (i > 0) springs[i - 1].h += leftDeltas[i];
+            if (i < N - 1) springs[i + 1].h += rightDeltas[i];
+          }
+        }
+
+        // Sync floating ice 404 digits gently to the live wave directly underneath!
+        const idxs = [Math.round(N * 0.36), Math.round(N * 0.5), Math.round(N * 0.64)];
+        idxs.forEach((si, di) => {
+          const yOff = springs[si].h * 0.72 + Math.sin(t * 0.0014 + di * 1.1) * 4;
+          const rOff = (springs[si + 2].h - springs[si - 2].h) * 0.22;
+          document.documentElement.style.setProperty(`--d${di}-y`, `${yOff.toFixed(2)}px`);
+          document.documentElement.style.setProperty(`--d${di}-r`, `${rOff.toFixed(2)}deg`);
+        });
+
+        // Smooth bubbles rising with sinusoidal wobble
+        const waterTop = H * WATER_RATIO;
+        for (let i = bubbles.length - 1; i >= 0; i--) {
+          const b = bubbles[i];
+          b.y += b.vy * dt;
+          b.x += Math.sin(t * 0.001 * b.wobbleFreq + b.phase) * b.wobbleAmp;
+          if (b.y < waterTop + 6) {
+            if (bubbles.length > 42) bubbles.splice(i, 1);
+            else {
+              b.y = H + 12 + Math.random() * 40;
+              b.x = Math.random() * W;
+            }
+          }
+        }
+
+        // Splash droplets arc under gravity
+        for (let i = droplets.length - 1; i >= 0; i--) {
+          const d = droplets[i];
+          d.vy += 520 * dt;
+          d.x += d.vx * dt;
+          d.y += d.vy * dt;
+          d.alpha -= dt * 0.9;
+          if (d.y > waterTop + 14 || d.alpha <= 0) droplets.splice(i, 1);
+        }
+      }
+
+      function renderWater(t) {
+        const baseY = H * WATER_RATIO;
+        const stepX = W / (N - 1);
+
+        ctx.clearRect(0, 0, W, H);
+
+        // 1. Soft background wave crest (horizon depth)
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (let i = 0; i < N; i++) {
+          const y = baseY - 7 + Math.sin(i * 0.09 + t * 0.0008) * 5 + springs[i].h * 0.45;
+          ctx.lineTo(i * stepX, y);
+        }
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        const backGrad = ctx.createLinearGradient(0, baseY - 12, 0, baseY + 110);
+        backGrad.addColorStop(0, 'rgba(20, 96, 148, 0.48)');
+        backGrad.addColorStop(1, 'rgba(8, 42, 74, 0)');
+        ctx.fillStyle = backGrad;
+        ctx.fill();
+
+        // 2. Main translucent foreground water surface body (thin glassy rim over 404)
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (let i = 0; i < N; i++) {
+          ctx.lineTo(i * stepX, baseY + springs[i].h);
+        }
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        const waterGrad = ctx.createLinearGradient(0, baseY, 0, H);
+        waterGrad.addColorStop(0, 'rgba(42, 152, 212, 0.46)');
+        waterGrad.addColorStop(0.14, 'rgba(18, 92, 146, 0.24)');
+        waterGrad.addColorStop(0.55, 'rgba(8, 46, 80, 0.14)');
+        waterGrad.addColorStop(1, 'rgba(4, 22, 38, 0.28)');
+        ctx.fillStyle = waterGrad;
+        ctx.fill();
+
+        // 3. Crisp bright white-aqua liquid surface meniscus / specular rim
+        ctx.beginPath();
+        for (let i = 0; i < N; i++) {
+          const x = i * stepX;
+          const y = baseY + springs[i].h;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = 'rgba(232, 250, 255, 0.88)';
+        ctx.lineWidth = 2.6;
+        ctx.shadowColor = 'rgba(145, 228, 255, 0.85)';
+        ctx.shadowBlur = 12;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // 4. Secondary subsurface glint line
+        ctx.beginPath();
+        for (let i = 0; i < N; i++) {
+          const x = i * stepX;
+          const y = baseY + springs[i].h + 5 + Math.sin(i * 0.2 + t * 0.002) * 1.4;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = 'rgba(165, 232, 255, 0.34)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // 5. Refractive Glossy Air Bubbles
+        for (let i = 0; i < bubbles.length; i++) {
+          const b = bubbles[i];
+          const bg = ctx.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.1, b.x, b.y, b.r);
+          bg.addColorStop(0, `rgba(255, 255, 255, ${(0.9 * b.alpha).toFixed(2)})`);
+          bg.addColorStop(0.55, `rgba(170, 230, 255, ${(0.18 * b.alpha).toFixed(2)})`);
+          bg.addColorStop(1, `rgba(220, 248, 255, ${(0.75 * b.alpha).toFixed(2)})`);
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.fillStyle = bg;
+          ctx.fill();
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(0.65 * b.alpha).toFixed(2)})`;
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+
+        // 6. Airborne Splash Droplets
+        for (let i = 0; i < droplets.length; i++) {
+          const d = droplets[i];
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(235, 251, 255, ${Math.max(0, d.alpha).toFixed(2)})`;
+          ctx.fill();
+        }
+      }
+
+      let lastT = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.04, (now - lastT) / 1000);
+        lastT = now;
+
+        curPx += (targetPx - curPx) * 0.08;
+        curPy += (targetPy - curPy) * 0.08;
+        scene.style.setProperty('--px', curPx.toFixed(4));
+        scene.style.setProperty('--py', curPy.toFixed(4));
+
+        if (!prefersReduced) stepPhysics(now, dt);
+        renderWater(now);
+        requestAnimationFrame(loop);
+      }
+
+      if (prefersReduced) {
+        renderWater(0);
+      } else {
+        // Welcome gentle splash right after load so the water feels immediately alive!
+        setTimeout(() => spawnSplash(W * 0.5, 0.9), 420);
+        requestAnimationFrame(loop);
+      }
+    })();
+  </script>
+</body>
+</html>

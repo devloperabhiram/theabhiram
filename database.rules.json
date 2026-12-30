@@ -1,0 +1,41 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "presence": {
+      ".read": "auth != null && root.child('userStatus').child(auth.uid).child('active').val() == true && root.child('userStatus').child(auth.uid).child('role').val() == 'super_admin'",
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || (root.child('userStatus').child(auth.uid).child('active').val() == true && root.child('userStatus').child(auth.uid).child('role').val() == 'super_admin'))",
+        ".write": "auth != null && auth.uid == $uid && root.child('userStatus').child(auth.uid).child('active').val() == true",
+        ".validate": "newData.hasChildren(['online', 'lastSeen']) && newData.child('online').isBoolean() && newData.child('lastSeen').isNumber()"
+      }
+    },
+    "userStatus": {
+      ".read": "auth != null && root.child('userStatus').child(auth.uid).child('active').val() == true && root.child('userStatus').child(auth.uid).child('role').val() == 'super_admin'",
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && root.child('userStatus').child(auth.uid).child('active').val() == true && root.child('userStatus').child(auth.uid).child('role').val() == 'super_admin'",
+        ".validate": "newData.hasChildren(['active', 'role']) && newData.child('active').isBoolean() && (newData.child('role').val() == 'super_admin' || newData.child('role').val() == 'admin' || newData.child('role').val() == 'developer')"
+      }
+    },
+    "liveSync": {
+      "contentVersion": {
+        ".read": true,
+        ".write": "auth != null && root.child('userStatus').child(auth.uid).child('active').val() == true && (root.child('userStatus').child(auth.uid).child('role').val() == 'super_admin' || root.child('userStatus').child(auth.uid).child('role').val() == 'developer')",
+        ".validate": "newData.hasChildren(['version', 'updatedAt']) && newData.child('version').isNumber() && newData.child('updatedAt').isNumber()"
+      },
+      "permissionsVersion": {
+        "$uid": {
+          ".read": "auth != null && (auth.uid == $uid || (root.child('userStatus').child(auth.uid).child('active').val() == true && root.child('userStatus').child(auth.uid).child('role').val() == 'super_admin'))",
+          ".write": "auth != null && root.child('userStatus').child(auth.uid).child('active').val() == true && root.child('userStatus').child(auth.uid).child('role').val() == 'super_admin'",
+          ".validate": "newData.hasChildren(['version', 'updatedAt']) && newData.child('version').isNumber() && newData.child('updatedAt').isNumber()"
+        }
+      },
+      "lockdown": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('userStatus').child(auth.uid).child('active').val() == true && root.child('userStatus').child(auth.uid).child('role').val() == 'super_admin'",
+        ".validate": "newData.hasChildren(['active', 'updatedAt']) && newData.child('active').isBoolean() && newData.child('updatedAt').isNumber()"
+      }
+    }
+  }
+}

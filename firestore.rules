@@ -1,0 +1,1437 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Hardened Cloud Firestore Security Rules for the 3-panel portfolio platform
+// (Super Admin Panel, Developer Panel, Dynamic Permission-Based Admin Panel)
+// using Firebase Auth + Cloud Firestore + Realtime Database.
+//
+// Authority & Lockdown Model:
+//   - Trusted RBAC source: /users/{request.auth.uid} (never request.resource.data).
+//   - Active check: document exists, active == true, and if status exists it
+//     must be 'active', with role in ['super_admin', 'admin', 'developer'].
+//   - Lockdown check: /systemConfig/security.lockdown == true blocks Developer
+//     and Admin panels/writes. Super Admin is NEVER blocked by lockdown so
+//     they can always inspect and lift it.
+//   - First super_admin MUST be bootstrapped via Firebase Console or Admin SDK.
+//     Zero client self-registration is permitted.
+//
+// Canonical Collections:
+//
+// 1. users/{uid}
+//    Access: read by owner or active super_admin (contains PII: email, mobile).
+//            create/delete strictly active super_admin (no self-delete).
+//            update by active super_admin (no self-demote/deactivate/suspend)
+//            OR active owner (not in lockdown) for safe personal profile fields only.
+//    Required: uid (== path, immutable), email (valid, immutable for owner),
+//              displayName (1-100 chars), role (enum), active (bool).
+//    Optional: mobile, altMobile, designation, department, bio, language,
+//              timezone, photoURL, notes, status (enum), permissions (legacy map),
+//              permissionsMatrix (15-module map of action lists),
+//              permissionExpiry (map of module -> timestamp|null),
+//              preferences (bounded map), mfaEnabled (bool), phoneVerified (bool),
+//              lastLoginAt, createdAt (immutable), updatedAt, createdBy (immutable),
+//              provider.
+//
+// 2. sessions/{uid}/devices/{sessionId}
+//    Access: read by owner or active super_admin.
+//            create/update by active owner (uid == request.auth.uid) or active
+//            super_admin. Owner cannot un-revoke a revoked session.
+//            delete by active owner or active super_admin.
+//
+// 3. siteContent/{docId}
+//    Access: docId == 'public' is intentionally publicly readable (MUST contain
+//            ONLY non-PII live portfolio content). Drafts & all other slugs
+//            readable by active super_admin, active developer, or admin with
+//            website_content:view (or legacy permissions.editContent == true).
+//            create/update:
+//              - docId == 'public': super_admin, developer, website_content:publish
+//                (or legacy permissions.publishContent == true).
+//              - docId != 'public': super_admin, developer, website_content:edit,
+//                website_content:create (or legacy permissions.editContent == true).
+//            delete: active super_admin only, and docId != 'public'.
+//
+// 4. siteContentVersions/{verId}
+//    Immutable version snapshots. Read: super_admin, developer, website_content:view.
+//    Create: super_admin, developer, website_content:publish. Update/delete: false.
+//
+// 5. permissionHistory/{id}
+//    Immutable RBAC change history. Read/create: active super_admin only.
+//    Update/delete: false.
+//
+// 6. accessRequests/{id}
+//    Access: read by active super_admin or requesterUid owner.
+//            create by any active user (requesterUid == auth.uid, status == 'pending').
+//            update (approve/reject) and delete by active super_admin only.
+//
+// 7. invitations/{id}
+//    Access: read/create/update/delete strictly active super_admin only.
+//
+// 8. auditLogs/{id}
+//    Immutable append-only log. Read: active super_admin only.
+//    Create: any active user with matching actorUid, actorRole, recent timestamp.
+//    Update/delete: false.
+//
+// 9. securityEvents/{id}
+//    Immutable security telemetry. Read: active super_admin or developer.
+//    Create: active user with bounded schema & recent timestamp (Admin SDK
+//    handles unauthenticated failed login events). Update/delete: false.
+//
+// 10. notifications/{id}
+//     Read: active super_admin, developer, or active admin when recipientUid == uid
+//           or audience in ['all', 'admin'].
+//     Create: active super_admin, developer, or notifications:manage.
+//     Update: active super_admin, or active recipient updating ONLY
+//             ['read', 'readAt', 'readBy'].
+//     Delete: active super_admin.
+//
+// 11. contactInquiries/{id} (CONTAINS VISITOR PII)
+//     Read: active super_admin or contact_inquiries:view.
+//     Create: active super_admin (public submissions go via Netlify Admin SDK).
+//     Update: active super_admin, contact_inquiries:edit, or contact_inquiries:manage
+//             (original sender fields immutable).
+//     Delete: active super_admin, contact_inquiries:delete, or contact_inquiries:manage.
+//
+// 12. mediaAssets/{id}
+//     Read: active super_admin, developer, or media:view.
+//     Create: active super_admin, developer, or media:create.
+//     Update: active super_admin, developer, media:edit, or media:manage.
+//     Delete: active super_admin, developer, media:delete, or media:manage.
+//
+// 13. backups/{id}
+//     Read/create: active super_admin or developer. Update: active super_admin.
+//     Delete: false.
+//
+// 14. deployments/{id}
+//     Read/create/update: active super_admin or developer. Delete: active super_admin.
+//
+// 15. systemLogs/{id}
+//     Immutable bounded logs (no secrets). Read: active super_admin or developer.
+//     Create: active user. Update/delete: false.
+//
+// 16. systemConfig/{docId} ('adminPolicies', 'security', 'site', 'seo', 'features')
+//     Read: 'site' and 'seo' are intentionally public (non-secret maintenance mode
+//           & SEO metadata). 'adminPolicies', 'security', 'features' readable by
+//           active super_admin or developer.
+//     Create/update: 'adminPolicies' and 'security' strictly active super_admin;
+//                    'site', 'seo', 'features' active super_admin or developer.
+//     Delete: false.
+//
+// 17. integrations/{id}
+//     Non-secret integration metadata only (API keys/secrets belong in server
+//     env vars / Secret Manager, never Firestore).
+//     Read/create/update/delete: active super_admin or developer.
+//
+// 18. /{document=**}: Default deny.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Core Auth, Role, Lockdown & Permission Helpers
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function userDocPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function hasUserProfile() {
+      return isAuthenticated() && exists(userDocPath(request.auth.uid));
+    }
+
+    // Trusted authority source: existing users/{request.auth.uid} document.
+    // NEVER read authority from client-supplied request.resource.data.
+    function userProfile() {
+      return get(userDocPath(request.auth.uid)).data;
+    }
+
+    function isValidRole(r) {
+      return r is string && r in ['super_admin', 'admin', 'developer'];
+    }
+
+    function isValidAccountStatus(s) {
+      return s is string && s in ['active', 'inactive', 'suspended', 'pending'];
+    }
+
+    // Backward-compatible active check: requires active == true AND
+    // (when 'status' is present) status == 'active'.
+    function isActive() {
+      return hasUserProfile() &&
+        userProfile().get('active', false) == true &&
+        (!('status' in userProfile()) || userProfile().status == 'active') &&
+        isValidRole(userProfile().get('role', ''));
+    }
+
+    function isLockdownActive() {
+      return exists(/databases/$(database)/documents/systemConfig/security) &&
+        get(/databases/$(database)/documents/systemConfig/security).data.get('lockdown', false) == true;
+    }
+
+    // Super Admin is intentionally NOT blocked by lockdown so they can lift it.
+    function isActiveSuperAdmin() {
+      return isActive() && userProfile().get('role', '') == 'super_admin';
+    }
+
+    function isActiveDeveloper() {
+      return isActive() &&
+        userProfile().get('role', '') == 'developer' &&
+        !isLockdownActive();
+    }
+
+    function isActiveAdmin() {
+      return isActive() &&
+        userProfile().get('role', '') == 'admin' &&
+        !isLockdownActive();
+    }
+
+    // Fails closed if permissionExpiry[mod] is present, non-null, and either
+    // not a valid timestamp or already expired (<= request.time).
+    function isModuleNotExpired(mod) {
+      return !('permissionExpiry' in userProfile()) ||
+        userProfile().permissionExpiry == null ||
+        (
+          userProfile().permissionExpiry is map &&
+          (
+            !(mod in userProfile().permissionExpiry) ||
+            userProfile().permissionExpiry[mod] == null ||
+            (
+              userProfile().permissionExpiry[mod] is timestamp &&
+              userProfile().permissionExpiry[mod] > request.time
+            )
+          )
+        );
+    }
+
+    function hasMatrixPerm(mod, act) {
+      let matrix = userProfile().get('permissionsMatrix', {});
+      return matrix is map &&
+        (mod in matrix) &&
+        matrix[mod] is list &&
+        (act in matrix[mod]) &&
+        isModuleNotExpired(mod);
+    }
+
+    function hasPerm(mod, act) {
+      return isActiveSuperAdmin() ||
+        (isActiveAdmin() && hasMatrixPerm(mod, act));
+    }
+
+    // Legacy boolean permissions fallback — restricted exclusively to siteContent
+    // and still honors website_content expiry and lockdown checks.
+    function hasLegacyContentPerm(key) {
+      let perms = userProfile().get('permissions', {});
+      return isActiveAdmin() &&
+        perms is map &&
+        perms.get(key, false) == true &&
+        isModuleNotExpired('website_content');
+    }
+
+    // ===============================================================
+    // Generic Field & Format Validators
+    // ===============================================================
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidSlug(val, minLen, maxLen) {
+      return val is string &&
+        val.size() >= minLen &&
+        val.size() <= maxLen &&
+        val.matches("^[a-zA-Z0-9_-]+$");
+    }
+
+    function isValidActionName(val) {
+      return val is string &&
+        val.size() >= 1 &&
+        val.size() <= 80 &&
+        val.matches("^[a-zA-Z0-9_.:-]+$");
+    }
+
+    function validString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 500 &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidOptionalPhone(phone) {
+      return phone is string &&
+        (phone == '' || (phone.size() >= 5 && phone.size() <= 32 && phone.matches("^[+0-9 ()-]+$")));
+    }
+
+    function isValidList(val, maxSize) {
+      return val is list && val.size() <= maxSize;
+    }
+
+    function isBoundedMap(val, maxKeys) {
+      return val is map && val.keys().size() <= maxKeys;
+    }
+
+    function isNumberInRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function isPositiveInt(val) {
+      return val is int && val > 0;
+    }
+
+    function isRecent(time) {
+      return time is timestamp &&
+        time > request.time - duration.value(5, 'm') &&
+        time <= request.time;
+    }
+
+    function isUpdatedAtValidOnUpdate() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedAt']) ||
+        !('updatedAt' in request.resource.data) ||
+        isRecent(request.resource.data.updatedAt);
+    }
+
+    function matchesCallerEmail(email) {
+      return email == userProfile().get('email', '') ||
+        (('email' in request.auth.token) && email == request.auth.token.email);
+    }
+
+    // ===============================================================
+    // RBAC Schema Validators (synced with portal/core/rbac.js)
+    // ===============================================================
+
+    function allowedPermissionModules() {
+      return [
+        'dashboard', 'website_content', 'projects', 'skills', 'experience',
+        'education', 'certifications', 'contact_inquiries', 'media', 'analytics',
+        'notifications', 'reports', 'data_export', 'account_management',
+        'admin_settings'
+      ];
+    }
+
+    function isValidActionList(val, allowedActions) {
+      return val is list &&
+        val.size() <= allowedActions.size() &&
+        val.hasOnly(allowedActions);
+    }
+
+    function isValidLegacyPermissions(perms) {
+      let allowedKeys = [
+        'editContent', 'manageUsers', 'viewAuditLogs', 'publishContent',
+        'manageProjects', 'manageSkills', 'manageSettings', 'manageMedia'
+      ];
+      return perms is map &&
+        perms.keys().size() <= 8 &&
+        perms.keys().hasOnly(allowedKeys) &&
+        (!('editContent' in perms) || perms.editContent is bool) &&
+        (!('manageUsers' in perms) || perms.manageUsers is bool) &&
+        (!('viewAuditLogs' in perms) || perms.viewAuditLogs is bool) &&
+        (!('publishContent' in perms) || perms.publishContent is bool) &&
+        (!('manageProjects' in perms) || perms.manageProjects is bool) &&
+        (!('manageSkills' in perms) || perms.manageSkills is bool) &&
+        (!('manageSettings' in perms) || perms.manageSettings is bool) &&
+        (!('manageMedia' in perms) || perms.manageMedia is bool);
+    }
+
+    function isValidPermissionsMatrix(matrix) {
+      return matrix is map &&
+        matrix.keys().size() <= 15 &&
+        matrix.keys().hasOnly(allowedPermissionModules()) &&
+        (!('dashboard' in matrix) || isValidActionList(matrix.dashboard, ['view'])) &&
+        (!('website_content' in matrix) || isValidActionList(matrix.website_content, ['view', 'create', 'edit', 'delete', 'approve', 'publish'])) &&
+        (!('projects' in matrix) || isValidActionList(matrix.projects, ['view', 'create', 'edit', 'delete', 'publish', 'export'])) &&
+        (!('skills' in matrix) || isValidActionList(matrix.skills, ['view', 'create', 'edit', 'delete', 'publish'])) &&
+        (!('experience' in matrix) || isValidActionList(matrix.experience, ['view', 'create', 'edit', 'delete', 'publish'])) &&
+        (!('education' in matrix) || isValidActionList(matrix.education, ['view', 'create', 'edit', 'delete', 'publish'])) &&
+        (!('certifications' in matrix) || isValidActionList(matrix.certifications, ['view', 'create', 'edit', 'delete', 'publish'])) &&
+        (!('contact_inquiries' in matrix) || isValidActionList(matrix.contact_inquiries, ['view', 'edit', 'delete', 'export', 'manage'])) &&
+        (!('media' in matrix) || isValidActionList(matrix.media, ['view', 'create', 'edit', 'delete', 'manage'])) &&
+        (!('analytics' in matrix) || isValidActionList(matrix.analytics, ['view', 'export'])) &&
+        (!('notifications' in matrix) || isValidActionList(matrix.notifications, ['view', 'edit', 'manage'])) &&
+        (!('reports' in matrix) || isValidActionList(matrix.reports, ['view', 'export'])) &&
+        (!('data_export' in matrix) || isValidActionList(matrix.data_export, ['view', 'export'])) &&
+        (!('account_management' in matrix) || isValidActionList(matrix.account_management, ['view', 'create', 'edit', 'delete', 'approve', 'manage'])) &&
+        (!('admin_settings' in matrix) || isValidActionList(matrix.admin_settings, ['view', 'edit', 'manage']));
+    }
+
+    function isValidExpiryValue(val) {
+      return val == null || val is timestamp;
+    }
+
+    function isValidPermissionExpiry(exp) {
+      return exp is map &&
+        exp.keys().size() <= 15 &&
+        exp.keys().hasOnly(allowedPermissionModules()) &&
+        (!('dashboard' in exp) || isValidExpiryValue(exp.dashboard)) &&
+        (!('website_content' in exp) || isValidExpiryValue(exp.website_content)) &&
+        (!('projects' in exp) || isValidExpiryValue(exp.projects)) &&
+        (!('skills' in exp) || isValidExpiryValue(exp.skills)) &&
+        (!('experience' in exp) || isValidExpiryValue(exp.experience)) &&
+        (!('education' in exp) || isValidExpiryValue(exp.education)) &&
+        (!('certifications' in exp) || isValidExpiryValue(exp.certifications)) &&
+        (!('contact_inquiries' in exp) || isValidExpiryValue(exp.contact_inquiries)) &&
+        (!('media' in exp) || isValidExpiryValue(exp.media)) &&
+        (!('analytics' in exp) || isValidExpiryValue(exp.analytics)) &&
+        (!('notifications' in exp) || isValidExpiryValue(exp.notifications)) &&
+        (!('reports' in exp) || isValidExpiryValue(exp.reports)) &&
+        (!('data_export' in exp) || isValidExpiryValue(exp.data_export)) &&
+        (!('account_management' in exp) || isValidExpiryValue(exp.account_management)) &&
+        (!('admin_settings' in exp) || isValidExpiryValue(exp.admin_settings));
+    }
+
+    // ===============================================================
+    // Domain Validators (called in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidUser(data, uid) {
+      let requiredKeys = ['uid', 'email', 'displayName', 'role', 'active'];
+      let allowedKeys = [
+        'uid', 'email', 'displayName', 'role', 'active', 'status',
+        'mobile', 'altMobile', 'designation', 'department', 'bio',
+        'language', 'timezone', 'photoURL', 'notes',
+        'permissions', 'permissionsMatrix', 'permissionExpiry', 'preferences',
+        'mfaEnabled', 'phoneVerified', 'lastLoginAt', 'createdAt',
+        'updatedAt', 'createdBy', 'provider'
+      ];
+      return data is map &&
+        data.keys().hasAll(requiredKeys) &&
+        data.keys().hasOnly(allowedKeys) &&
+        validString(data.uid, 1, 128) &&
+        data.uid == uid &&
+        isValidEmail(data.email) &&
+        validString(data.displayName, 1, 100) &&
+        isValidRole(data.role) &&
+        data.active is bool &&
+        (!('status' in data) || isValidAccountStatus(data.status)) &&
+        (!('mobile' in data) || isValidOptionalPhone(data.mobile)) &&
+        (!('altMobile' in data) || isValidOptionalPhone(data.altMobile)) &&
+        (!('designation' in data) || validString(data.designation, 0, 100)) &&
+        (!('department' in data) || validString(data.department, 0, 100)) &&
+        (!('bio' in data) || validString(data.bio, 0, 500)) &&
+        (!('language' in data) || validString(data.language, 0, 32)) &&
+        (!('timezone' in data) || validString(data.timezone, 0, 64)) &&
+        (!('photoURL' in data) || (data.photoURL is string && (data.photoURL == '' || isValidUrl(data.photoURL)))) &&
+        (!('notes' in data) || validString(data.notes, 0, 1000)) &&
+        (!('permissions' in data) || isValidLegacyPermissions(data.permissions)) &&
+        (!('permissionsMatrix' in data) || isValidPermissionsMatrix(data.permissionsMatrix)) &&
+        (!('permissionExpiry' in data) || data.permissionExpiry == null || isValidPermissionExpiry(data.permissionExpiry)) &&
+        (!('preferences' in data) || isBoundedMap(data.preferences, 20)) &&
+        (!('mfaEnabled' in data) || data.mfaEnabled is bool) &&
+        (!('phoneVerified' in data) || data.phoneVerified is bool) &&
+        (!('lastLoginAt' in data) || data.lastLoginAt is timestamp) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp) &&
+        (!('createdBy' in data) || validString(data.createdBy, 1, 128)) &&
+        (!('provider' in data) || validString(data.provider, 0, 64));
+    }
+
+    function isValidSession(data, uid, sessionId) {
+      let allowedKeys = [
+        'uid', 'sessionId', 'deviceId', 'deviceName', 'deviceType',
+        'browser', 'os', 'userAgent', 'ip', 'ipAddress', 'location',
+        'panel', 'active', 'revoked', 'revokedAt', 'revokedBy',
+        'createdAt', 'lastActiveAt', 'updatedAt', 'expiresAt', 'meta'
+      ];
+      return isValidSlug(sessionId, 1, 128) &&
+        data is map &&
+        ('uid' in data) &&
+        data.keys().hasOnly(allowedKeys) &&
+        validString(data.uid, 1, 128) &&
+        data.uid == uid &&
+        (!('sessionId' in data) || validString(data.sessionId, 1, 128)) &&
+        (!('deviceId' in data) || validString(data.deviceId, 0, 128)) &&
+        (!('deviceName' in data) || validString(data.deviceName, 0, 120)) &&
+        (!('deviceType' in data) || validString(data.deviceType, 0, 40)) &&
+        (!('browser' in data) || validString(data.browser, 0, 80)) &&
+        (!('os' in data) || validString(data.os, 0, 80)) &&
+        (!('userAgent' in data) || validString(data.userAgent, 0, 500)) &&
+        (!('ip' in data) || validString(data.ip, 0, 64)) &&
+        (!('ipAddress' in data) || validString(data.ipAddress, 0, 64)) &&
+        (!('location' in data) || validString(data.location, 0, 120)) &&
+        (!('panel' in data) || validString(data.panel, 0, 40)) &&
+        (!('active' in data) || data.active is bool) &&
+        (!('revoked' in data) || data.revoked is bool) &&
+        (!('revokedAt' in data) || data.revokedAt is timestamp) &&
+        (!('revokedBy' in data) || validString(data.revokedBy, 1, 128)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('lastActiveAt' in data) || data.lastActiveAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp) &&
+        (!('expiresAt' in data) || data.expiresAt is timestamp) &&
+        (!('meta' in data) || isBoundedMap(data.meta, 15));
+    }
+
+    function isValidSiteContent(data, docId) {
+      let allowedKeys = [
+        'config', 'nav', 'heroRoles', 'heroTechPreview', 'journeyMilestones',
+        'skillCategories', 'skills', 'projectFilters', 'projects', 'services',
+        'achievements', 'certifications', 'data', 'hero', 'about',
+        'experience', 'education', 'testimonials', 'contact', 'footer',
+        'seo', 'theme', 'design', 'socials', 'settings', 'content',
+        'sections', 'pages', 'navigation', 'metadata',
+        'status', 'published', 'version', 'schemaVersion',
+        'updatedAt', 'updatedAtMs', 'updatedBy', 'updatedByEmail',
+        'createdAt', 'note'
+      ];
+      return isValidSlug(docId, 1, 64) &&
+        data is map &&
+        data.keys().size() > 0 &&
+        data.keys().size() <= 40 &&
+        data.keys().hasOnly(allowedKeys) &&
+        // Bounded map sections
+        (!('config' in data) || isBoundedMap(data.config, 40)) &&
+        (!('data' in data) || isBoundedMap(data.data, 40)) &&
+        (!('hero' in data) || isBoundedMap(data.hero, 40)) &&
+        (!('about' in data) || isBoundedMap(data.about, 40)) &&
+        (!('contact' in data) || isBoundedMap(data.contact, 40)) &&
+        (!('footer' in data) || isBoundedMap(data.footer, 40)) &&
+        (!('seo' in data) || isBoundedMap(data.seo, 40)) &&
+        (!('theme' in data) || isBoundedMap(data.theme, 40)) &&
+        (!('design' in data) || isBoundedMap(data.design, 40)) &&
+        (!('settings' in data) || isBoundedMap(data.settings, 40)) &&
+        (!('content' in data) || isBoundedMap(data.content, 40)) &&
+        (!('sections' in data) || isBoundedMap(data.sections, 40)) &&
+        (!('metadata' in data) || isBoundedMap(data.metadata, 40)) &&
+        // Map-or-list CMS structure keys
+        (!('pages' in data) || isBoundedMap(data.pages, 40) || isValidList(data.pages, 40)) &&
+        (!('navigation' in data) || isBoundedMap(data.navigation, 30) || isValidList(data.navigation, 30)) &&
+        // Bounded list sections
+        (!('nav' in data) || isValidList(data.nav, 25)) &&
+        (!('heroRoles' in data) || isValidList(data.heroRoles, 25)) &&
+        (!('heroTechPreview' in data) || isValidList(data.heroTechPreview, 50)) &&
+        (!('journeyMilestones' in data) || isValidList(data.journeyMilestones, 50)) &&
+        (!('skillCategories' in data) || isValidList(data.skillCategories, 30)) &&
+        (!('skills' in data) || isValidList(data.skills, 100)) &&
+        (!('projectFilters' in data) || isValidList(data.projectFilters, 30)) &&
+        (!('projects' in data) || isValidList(data.projects, 100)) &&
+        (!('services' in data) || isValidList(data.services, 30)) &&
+        (!('achievements' in data) || isValidList(data.achievements, 50)) &&
+        (!('certifications' in data) || isValidList(data.certifications, 50)) &&
+        (!('experience' in data) || isValidList(data.experience, 50)) &&
+        (!('education' in data) || isValidList(data.education, 25)) &&
+        (!('testimonials' in data) || isValidList(data.testimonials, 50)) &&
+        (!('socials' in data) || isValidList(data.socials, 25)) &&
+        // Scalar metadata
+        (!('status' in data) || (data.status is string && data.status in ['draft', 'published', 'archived'])) &&
+        (!('published' in data) || data.published is bool) &&
+        (!('version' in data) || isNumberInRange(data.version, 0, 1000000)) &&
+        (!('schemaVersion' in data) || isNumberInRange(data.schemaVersion, 0, 1000)) &&
+        (!('note' in data) || validString(data.note, 0, 500)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp) &&
+        (!('updatedAtMs' in data) || isPositiveInt(data.updatedAtMs)) &&
+        (!('updatedBy' in data) || (validString(data.updatedBy, 1, 128) && data.updatedBy == request.auth.uid)) &&
+        (!('updatedByEmail' in data) || (isValidEmail(data.updatedByEmail) && matchesCallerEmail(data.updatedByEmail)));
+    }
+
+    function isValidSiteContentVersion(data, verId) {
+      let allowedKeys = [
+        'version', 'schemaVersion', 'docId', 'label', 'note', 'summary',
+        'status', 'published', 'snapshot', 'content', 'data',
+        'createdBy', 'createdByEmail', 'publishedBy', 'publishedByEmail',
+        'createdAt', 'publishedAt', 'timestamp', 'createdAtMs'
+      ];
+      return isValidSlug(verId, 1, 128) &&
+        data is map &&
+        data.keys().hasAll(['version']) &&
+        data.keys().hasOnly(allowedKeys) &&
+        isNumberInRange(data.version, 0, 1000000) &&
+        (!('schemaVersion' in data) || isNumberInRange(data.schemaVersion, 0, 1000)) &&
+        (!('docId' in data) || isValidSlug(data.docId, 1, 64)) &&
+        (!('label' in data) || validString(data.label, 0, 120)) &&
+        (!('note' in data) || validString(data.note, 0, 500)) &&
+        (!('summary' in data) || validString(data.summary, 0, 500)) &&
+        (!('status' in data) || (data.status is string && data.status in ['draft', 'published', 'archived', 'rollback'])) &&
+        (!('published' in data) || data.published is bool) &&
+        (!('snapshot' in data) || isBoundedMap(data.snapshot, 40)) &&
+        (!('content' in data) || isBoundedMap(data.content, 40)) &&
+        (!('data' in data) || isBoundedMap(data.data, 40)) &&
+        (!('createdBy' in data) || (validString(data.createdBy, 1, 128) && data.createdBy == request.auth.uid)) &&
+        (!('createdByEmail' in data) || (isValidEmail(data.createdByEmail) && matchesCallerEmail(data.createdByEmail))) &&
+        (!('publishedBy' in data) || (validString(data.publishedBy, 1, 128) && data.publishedBy == request.auth.uid)) &&
+        (!('publishedByEmail' in data) || (isValidEmail(data.publishedByEmail) && matchesCallerEmail(data.publishedByEmail))) &&
+        (!('createdAt' in data) || isRecent(data.createdAt)) &&
+        (!('publishedAt' in data) || isRecent(data.publishedAt)) &&
+        (!('timestamp' in data) || isRecent(data.timestamp)) &&
+        (!('createdAtMs' in data) || isPositiveInt(data.createdAtMs));
+    }
+
+    function isValidPermissionHistory(data) {
+      let allowedKeys = [
+        'actorUid', 'actorEmail', 'targetUid', 'targetEmail',
+        'action', 'reason', 'summary', 'roleBefore', 'roleAfter',
+        'before', 'after', 'changes', 'expiryBefore', 'expiryAfter',
+        'timestamp', 'createdAtMs'
+      ];
+      return data is map &&
+        data.keys().hasAll(['actorUid', 'timestamp']) &&
+        data.keys().hasOnly(allowedKeys) &&
+        validString(data.actorUid, 1, 128) &&
+        data.actorUid == request.auth.uid &&
+        isRecent(data.timestamp) &&
+        (!('actorEmail' in data) || (isValidEmail(data.actorEmail) && matchesCallerEmail(data.actorEmail))) &&
+        (!('targetUid' in data) || validString(data.targetUid, 1, 128)) &&
+        (!('targetEmail' in data) || isValidEmail(data.targetEmail)) &&
+        (!('action' in data) || isValidActionName(data.action)) &&
+        (!('reason' in data) || validString(data.reason, 0, 500)) &&
+        (!('summary' in data) || validString(data.summary, 0, 500)) &&
+        (!('roleBefore' in data) || isValidRole(data.roleBefore)) &&
+        (!('roleAfter' in data) || isValidRole(data.roleAfter)) &&
+        (!('before' in data) || isBoundedMap(data.before, 20)) &&
+        (!('after' in data) || isBoundedMap(data.after, 20)) &&
+        (!('changes' in data) || isBoundedMap(data.changes, 20)) &&
+        (!('expiryBefore' in data) || data.expiryBefore == null || isValidPermissionExpiry(data.expiryBefore)) &&
+        (!('expiryAfter' in data) || data.expiryAfter == null || isValidPermissionExpiry(data.expiryAfter)) &&
+        (!('createdAtMs' in data) || isPositiveInt(data.createdAtMs));
+    }
+
+    function isValidAccessRequest(data) {
+      let allowedKeys = [
+        'requesterUid', 'requesterEmail', 'requesterName', 'requesterRole',
+        'module', 'requestedModule', 'actions', 'requestedActions',
+        'reason', 'status', 'requestedExpiry',
+        'reviewNote', 'reviewedBy', 'reviewedByEmail', 'reviewedAt',
+        'createdAt', 'updatedAt', 'createdAtMs'
+      ];
+      return data is map &&
+        data.keys().hasAll(['requesterUid', 'status']) &&
+        data.keys().hasOnly(allowedKeys) &&
+        validString(data.requesterUid, 1, 128) &&
+        data.status is string && data.status in ['pending', 'approved', 'rejected', 'cancelled'] &&
+        (!('requesterEmail' in data) || isValidEmail(data.requesterEmail)) &&
+        (!('requesterName' in data) || validString(data.requesterName, 0, 100)) &&
+        (!('requesterRole' in data) || isValidRole(data.requesterRole)) &&
+        (!('module' in data) || (data.module is string && data.module in allowedPermissionModules())) &&
+        (!('requestedModule' in data) || (data.requestedModule is string && data.requestedModule in allowedPermissionModules())) &&
+        (!('actions' in data) || isValidActionList(data.actions, ['view', 'create', 'edit', 'delete', 'approve', 'publish', 'export', 'manage'])) &&
+        (!('requestedActions' in data) || isValidActionList(data.requestedActions, ['view', 'create', 'edit', 'delete', 'approve', 'publish', 'export', 'manage'])) &&
+        (!('reason' in data) || validString(data.reason, 0, 1000)) &&
+        (!('requestedExpiry' in data) || data.requestedExpiry == null || data.requestedExpiry is timestamp) &&
+        (!('reviewNote' in data) || validString(data.reviewNote, 0, 500)) &&
+        (!('reviewedBy' in data) || validString(data.reviewedBy, 1, 128)) &&
+        (!('reviewedByEmail' in data) || isValidEmail(data.reviewedByEmail)) &&
+        (!('reviewedAt' in data) || data.reviewedAt is timestamp) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp) &&
+        (!('createdAtMs' in data) || isPositiveInt(data.createdAtMs));
+    }
+
+    function isValidAccessRequestTransition(prevStatus, nextStatus) {
+      return prevStatus == nextStatus ||
+        (prevStatus == 'pending' && nextStatus in ['approved', 'rejected', 'cancelled']);
+    }
+
+    function isValidInvitation(data) {
+      let allowedKeys = [
+        'email', 'displayName', 'role', 'status', 'message',
+        'designation', 'department', 'permissions', 'permissionsMatrix',
+        'permissionExpiry', 'tokenHash', 'expiresAt',
+        'acceptedAt', 'acceptedBy', 'revokedAt', 'revokedBy',
+        'createdBy', 'createdByEmail', 'createdAt', 'updatedAt'
+      ];
+      return data is map &&
+        data.keys().hasAll(['email', 'role', 'status']) &&
+        data.keys().hasOnly(allowedKeys) &&
+        isValidEmail(data.email) &&
+        isValidRole(data.role) &&
+        data.status is string && data.status in ['pending', 'accepted', 'revoked', 'expired'] &&
+        (!('displayName' in data) || validString(data.displayName, 0, 100)) &&
+        (!('message' in data) || validString(data.message, 0, 500)) &&
+        (!('designation' in data) || validString(data.designation, 0, 100)) &&
+        (!('department' in data) || validString(data.department, 0, 100)) &&
+        (!('permissions' in data) || isValidLegacyPermissions(data.permissions)) &&
+        (!('permissionsMatrix' in data) || isValidPermissionsMatrix(data.permissionsMatrix)) &&
+        (!('permissionExpiry' in data) || data.permissionExpiry == null || isValidPermissionExpiry(data.permissionExpiry)) &&
+        (!('tokenHash' in data) || validString(data.tokenHash, 0, 256)) &&
+        (!('expiresAt' in data) || data.expiresAt is timestamp) &&
+        (!('acceptedAt' in data) || data.acceptedAt is timestamp) &&
+        (!('acceptedBy' in data) || validString(data.acceptedBy, 1, 128)) &&
+        (!('revokedAt' in data) || data.revokedAt is timestamp) &&
+        (!('revokedBy' in data) || validString(data.revokedBy, 1, 128)) &&
+        (!('createdBy' in data) || validString(data.createdBy, 1, 128)) &&
+        (!('createdByEmail' in data) || isValidEmail(data.createdByEmail)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidAuditLog(data) {
+      let requiredKeys = ['actorUid', 'actorRole', 'action', 'target', 'summary', 'timestamp'];
+      let allowedKeys = [
+        'actorUid', 'actorEmail', 'actorRole', 'action', 'target', 'summary',
+        'module', 'severity', 'panel', 'before', 'after', 'details',
+        'userAgent', 'ip', 'timestamp', 'createdAtMs'
+      ];
+      return data is map &&
+        data.keys().hasAll(requiredKeys) &&
+        data.keys().hasOnly(allowedKeys) &&
+        validString(data.actorUid, 1, 128) &&
+        data.actorUid == request.auth.uid &&
+        (!('actorEmail' in data) || (isValidEmail(data.actorEmail) && matchesCallerEmail(data.actorEmail))) &&
+        isValidRole(data.actorRole) &&
+        data.actorRole == userProfile().get('role', '') &&
+        isValidActionName(data.action) &&
+        validString(data.target, 1, 200) &&
+        validString(data.summary, 1, 500) &&
+        (!('module' in data) || validString(data.module, 0, 64)) &&
+        (!('severity' in data) || (data.severity is string && data.severity in ['info', 'low', 'medium', 'high', 'critical'])) &&
+        (!('panel' in data) || validString(data.panel, 0, 40)) &&
+        (!('before' in data) || isBoundedMap(data.before, 25)) &&
+        (!('after' in data) || isBoundedMap(data.after, 25)) &&
+        (!('details' in data) || isBoundedMap(data.details, 25)) &&
+        (!('userAgent' in data) || validString(data.userAgent, 0, 500)) &&
+        (!('ip' in data) || validString(data.ip, 0, 64)) &&
+        isRecent(data.timestamp) &&
+        (!('createdAtMs' in data) || isPositiveInt(data.createdAtMs));
+    }
+
+    function isValidSecurityEvent(data) {
+      let allowedKeys = [
+        'type', 'severity', 'summary', 'actorUid', 'actorEmail', 'actorRole',
+        'source', 'target', 'ip', 'userAgent', 'details', 'timestamp', 'createdAtMs'
+      ];
+      return data is map &&
+        data.keys().hasAll(['type', 'timestamp']) &&
+        data.keys().hasOnly(allowedKeys) &&
+        isValidActionName(data.type) &&
+        isRecent(data.timestamp) &&
+        (!('severity' in data) || (data.severity is string && data.severity in ['info', 'low', 'medium', 'high', 'critical'])) &&
+        (!('summary' in data) || validString(data.summary, 0, 500)) &&
+        (!('actorUid' in data) || (validString(data.actorUid, 1, 128) && data.actorUid == request.auth.uid)) &&
+        (!('actorEmail' in data) || (isValidEmail(data.actorEmail) && matchesCallerEmail(data.actorEmail))) &&
+        (!('actorRole' in data) || isValidRole(data.actorRole)) &&
+        (!('source' in data) || validString(data.source, 0, 120)) &&
+        (!('target' in data) || validString(data.target, 0, 200)) &&
+        (!('ip' in data) || validString(data.ip, 0, 64)) &&
+        (!('userAgent' in data) || validString(data.userAgent, 0, 500)) &&
+        (!('details' in data) || isBoundedMap(data.details, 20)) &&
+        (!('createdAtMs' in data) || isPositiveInt(data.createdAtMs));
+    }
+
+    function isValidNotification(data) {
+      let allowedKeys = [
+        'title', 'message', 'type', 'severity', 'audience',
+        'recipientUid', 'link', 'read', 'readAt', 'readBy',
+        'createdBy', 'createdByEmail', 'createdAt', 'expiresAt', 'meta'
+      ];
+      return data is map &&
+        data.keys().hasAll(['title', 'message']) &&
+        data.keys().hasOnly(allowedKeys) &&
+        validString(data.title, 1, 140) &&
+        validString(data.message, 1, 1000) &&
+        (!('type' in data) || validString(data.type, 1, 60)) &&
+        (!('severity' in data) || (data.severity is string && data.severity in ['info', 'success', 'warning', 'error', 'critical'])) &&
+        (!('audience' in data) || (data.audience is string && data.audience in ['all', 'admin', 'developer', 'super_admin', 'user'])) &&
+        (!('recipientUid' in data) || data.recipientUid == null || validString(data.recipientUid, 1, 128)) &&
+        (!('link' in data) || (data.link is string && data.link.size() <= 300)) &&
+        (!('read' in data) || data.read is bool) &&
+        (!('readAt' in data) || data.readAt is timestamp) &&
+        (!('readBy' in data) || validString(data.readBy, 1, 128)) &&
+        (!('createdBy' in data) || validString(data.createdBy, 1, 128)) &&
+        (!('createdByEmail' in data) || isValidEmail(data.createdByEmail)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('expiresAt' in data) || data.expiresAt is timestamp) &&
+        (!('meta' in data) || isBoundedMap(data.meta, 15));
+    }
+
+    function isValidContactInquiry(data) {
+      let allowedKeys = [
+        'name', 'email', 'phone', 'topic', 'subject', 'message',
+        'status', 'priority', 'notes', 'tags', 'assignedTo', 'source',
+        'repliedAt', 'createdAt', 'updatedAt', 'updatedBy', 'createdAtMs'
+      ];
+      return data is map &&
+        data.keys().hasAll(['name', 'email', 'message', 'status']) &&
+        data.keys().hasOnly(allowedKeys) &&
+        validString(data.name, 1, 120) &&
+        isValidEmail(data.email) &&
+        (!('phone' in data) || isValidOptionalPhone(data.phone)) &&
+        (!('topic' in data) || validString(data.topic, 0, 120)) &&
+        (!('subject' in data) || validString(data.subject, 0, 160)) &&
+        validString(data.message, 1, 5000) &&
+        data.status is string && data.status in ['new', 'read', 'in_progress', 'replied', 'resolved', 'archived', 'spam'] &&
+        (!('priority' in data) || (data.priority is string && data.priority in ['low', 'normal', 'high', 'urgent'])) &&
+        (!('notes' in data) || validString(data.notes, 0, 2000)) &&
+        (!('tags' in data) || isValidList(data.tags, 20)) &&
+        (!('assignedTo' in data) || data.assignedTo == null || validString(data.assignedTo, 1, 128)) &&
+        (!('source' in data) || validString(data.source, 0, 80)) &&
+        (!('repliedAt' in data) || data.repliedAt is timestamp) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp) &&
+        (!('updatedBy' in data) || validString(data.updatedBy, 1, 128)) &&
+        (!('createdAtMs' in data) || isPositiveInt(data.createdAtMs));
+    }
+
+    function isValidMediaAsset(data) {
+      let allowedKeys = [
+        'name', 'fileName', 'url', 'storagePath', 'mimeType', 'contentType',
+        'size', 'width', 'height', 'alt', 'altText', 'caption',
+        'folder', 'category', 'tags', 'usedIn', 'status',
+        'uploadedBy', 'uploadedByEmail', 'createdAt', 'updatedAt'
+      ];
+      return data is map &&
+        data.keys().hasAll(['name', 'url']) &&
+        data.keys().hasOnly(allowedKeys) &&
+        validString(data.name, 1, 160) &&
+        (!('fileName' in data) || validString(data.fileName, 1, 200)) &&
+        isValidUrl(data.url) &&
+        (!('storagePath' in data) || validString(data.storagePath, 0, 400)) &&
+        (!('mimeType' in data) || validString(data.mimeType, 0, 100)) &&
+        (!('contentType' in data) || validString(data.contentType, 0, 100)) &&
+        (!('size' in data) || isNumberInRange(data.size, 0, 104857600)) &&
+        (!('width' in data) || isNumberInRange(data.width, 0, 20000)) &&
+        (!('height' in data) || isNumberInRange(data.height, 0, 20000)) &&
+        (!('alt' in data) || validString(data.alt, 0, 300)) &&
+        (!('altText' in data) || validString(data.altText, 0, 300)) &&
+        (!('caption' in data) || validString(data.caption, 0, 500)) &&
+        (!('folder' in data) || validString(data.folder, 0, 100)) &&
+        (!('category' in data) || validString(data.category, 0, 80)) &&
+        (!('tags' in data) || isValidList(data.tags, 30)) &&
+        (!('usedIn' in data) || isValidList(data.usedIn, 30)) &&
+        (!('status' in data) || (data.status is string && data.status in ['active', 'archived'])) &&
+        (!('uploadedBy' in data) || validString(data.uploadedBy, 1, 128)) &&
+        (!('uploadedByEmail' in data) || isValidEmail(data.uploadedByEmail)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidBackup(data) {
+      let allowedKeys = [
+        'label', 'type', 'scope', 'status', 'version', 'sizeBytes',
+        'checksum', 'note', 'collections', 'snapshot', 'storagePath',
+        'createdBy', 'createdByEmail', 'createdAt', 'restoredAt', 'restoredBy'
+      ];
+      return data is map &&
+        data.keys().hasAll(['label', 'status']) &&
+        data.keys().hasOnly(allowedKeys) &&
+        validString(data.label, 1, 160) &&
+        (!('type' in data) || (data.type is string && data.type in ['manual', 'scheduled', 'pre_publish', 'full', 'content'])) &&
+        (!('scope' in data) || validString(data.scope, 0, 80)) &&
+        data.status is string && data.status in ['pending', 'completed', 'failed', 'verified', 'restored'] &&
+        (!('version' in data) || isNumberInRange(data.version, 0, 1000000)) &&
+        (!('sizeBytes' in data) || isNumberInRange(data.sizeBytes, 0, 1073741824)) &&
+        (!('checksum' in data) || validString(data.checksum, 0, 128)) &&
+        (!('note' in data) || validString(data.note, 0, 500)) &&
+        (!('collections' in data) || isValidList(data.collections, 25)) &&
+        (!('snapshot' in data) || isBoundedMap(data.snapshot, 40)) &&
+        (!('storagePath' in data) || validString(data.storagePath, 0, 400)) &&
+        (!('createdBy' in data) || validString(data.createdBy, 1, 128)) &&
+        (!('createdByEmail' in data) || isValidEmail(data.createdByEmail)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('restoredAt' in data) || data.restoredAt is timestamp) &&
+        (!('restoredBy' in data) || validString(data.restoredBy, 1, 128));
+    }
+
+    function isValidDeployment(data) {
+      let allowedKeys = [
+        'version', 'environment', 'status', 'provider', 'commitSha',
+        'branch', 'url', 'summary', 'notes', 'durationMs',
+        'triggeredBy', 'triggeredByEmail', 'createdAt', 'updatedAt', 'finishedAt'
+      ];
+      return data is map &&
+        data.keys().hasAll(['environment', 'status']) &&
+        data.keys().hasOnly(allowedKeys) &&
+        (!('version' in data) || validString(data.version, 0, 64)) &&
+        data.environment is string && data.environment in ['production', 'staging', 'preview', 'development'] &&
+        data.status is string && data.status in ['queued', 'building', 'live', 'success', 'failed', 'rolled_back', 'cancelled'] &&
+        (!('provider' in data) || validString(data.provider, 0, 64)) &&
+        (!('commitSha' in data) || validString(data.commitSha, 0, 64)) &&
+        (!('branch' in data) || validString(data.branch, 0, 100)) &&
+        (!('url' in data) || (data.url is string && (data.url == '' || isValidUrl(data.url)))) &&
+        (!('summary' in data) || validString(data.summary, 0, 500)) &&
+        (!('notes' in data) || validString(data.notes, 0, 1000)) &&
+        (!('durationMs' in data) || isNumberInRange(data.durationMs, 0, 3600000)) &&
+        (!('triggeredBy' in data) || validString(data.triggeredBy, 1, 128)) &&
+        (!('triggeredByEmail' in data) || isValidEmail(data.triggeredByEmail)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp) &&
+        (!('finishedAt' in data) || data.finishedAt is timestamp);
+    }
+
+    function isValidSystemLog(data) {
+      let allowedKeys = [
+        'level', 'message', 'source', 'component', 'code',
+        'actorUid', 'actorRole', 'details', 'timestamp', 'createdAtMs'
+      ];
+      return data is map &&
+        data.keys().hasAll(['level', 'message', 'timestamp']) &&
+        data.keys().hasOnly(allowedKeys) &&
+        data.level is string && data.level in ['debug', 'info', 'warn', 'error', 'critical'] &&
+        validString(data.message, 1, 1000) &&
+        isRecent(data.timestamp) &&
+        (!('source' in data) || validString(data.source, 0, 120)) &&
+        (!('component' in data) || validString(data.component, 0, 120)) &&
+        (!('code' in data) || validString(data.code, 0, 80)) &&
+        (!('actorUid' in data) || (validString(data.actorUid, 1, 128) && data.actorUid == request.auth.uid)) &&
+        (!('actorRole' in data) || isValidRole(data.actorRole)) &&
+        (!('details' in data) || isBoundedMap(data.details, 15)) &&
+        (!('createdAtMs' in data) || isPositiveInt(data.createdAtMs));
+    }
+
+    function isValidSystemConfig(data, docId) {
+      let commonOk =
+        data is map &&
+        (!('note' in data) || validString(data.note, 0, 500)) &&
+        (!('version' in data) || isNumberInRange(data.version, 0, 1000000)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp) &&
+        (!('updatedAtMs' in data) || isPositiveInt(data.updatedAtMs)) &&
+        (!('updatedBy' in data) || (validString(data.updatedBy, 1, 128) && data.updatedBy == request.auth.uid)) &&
+        (!('updatedByEmail' in data) || (isValidEmail(data.updatedByEmail) && matchesCallerEmail(data.updatedByEmail)));
+
+      return commonOk && (
+        (
+          docId == 'security' &&
+          data.keys().hasOnly([
+            'lockdown', 'lockdownReason', 'lockdownActivatedAt', 'lockdownActivatedBy',
+            'mfaRequired', 'mfaRequiredForRoles', 'sessionTimeoutMinutes',
+            'maxActiveSessions', 'ipAllowlist', 'passwordMinLength',
+            'requireReauthForCritical', 'allowAccessRequests',
+            'note', 'version', 'createdAt', 'updatedAt', 'updatedAtMs',
+            'updatedBy', 'updatedByEmail'
+          ]) &&
+          (!('lockdown' in data) || data.lockdown is bool) &&
+          (!('lockdownReason' in data) || validString(data.lockdownReason, 0, 500)) &&
+          (!('lockdownActivatedAt' in data) || data.lockdownActivatedAt == null || data.lockdownActivatedAt is timestamp) &&
+          (!('lockdownActivatedBy' in data) || data.lockdownActivatedBy == null || validString(data.lockdownActivatedBy, 1, 128)) &&
+          (!('mfaRequired' in data) || data.mfaRequired is bool) &&
+          (!('mfaRequiredForRoles' in data) || isValidList(data.mfaRequiredForRoles, 3)) &&
+          (!('sessionTimeoutMinutes' in data) || isNumberInRange(data.sessionTimeoutMinutes, 5, 10080)) &&
+          (!('maxActiveSessions' in data) || isNumberInRange(data.maxActiveSessions, 1, 50)) &&
+          (!('ipAllowlist' in data) || isValidList(data.ipAllowlist, 50)) &&
+          (!('passwordMinLength' in data) || isNumberInRange(data.passwordMinLength, 8, 128)) &&
+          (!('requireReauthForCritical' in data) || data.requireReauthForCritical is bool) &&
+          (!('allowAccessRequests' in data) || data.allowAccessRequests is bool)
+        ) || (
+          docId == 'adminPolicies' &&
+          data.keys().hasOnly([
+            'defaultPermissionExpiryDays', 'maxPermissionExpiryDays',
+            'requireApprovalForPublish', 'requireReasonForAccessRequest',
+            'allowedAdminModules', 'restrictedModules', 'defaultRole',
+            'allowExports', 'notifyOnPermissionChange', 'autoRevokeInactiveDays',
+            'note', 'version', 'createdAt', 'updatedAt', 'updatedAtMs',
+            'updatedBy', 'updatedByEmail'
+          ]) &&
+          (!('defaultPermissionExpiryDays' in data) || isNumberInRange(data.defaultPermissionExpiryDays, 0, 3650)) &&
+          (!('maxPermissionExpiryDays' in data) || isNumberInRange(data.maxPermissionExpiryDays, 1, 3650)) &&
+          (!('requireApprovalForPublish' in data) || data.requireApprovalForPublish is bool) &&
+          (!('requireReasonForAccessRequest' in data) || data.requireReasonForAccessRequest is bool) &&
+          (!('allowedAdminModules' in data) || isValidList(data.allowedAdminModules, 15)) &&
+          (!('restrictedModules' in data) || isValidList(data.restrictedModules, 15)) &&
+          (!('defaultRole' in data) || isValidRole(data.defaultRole)) &&
+          (!('allowExports' in data) || data.allowExports is bool) &&
+          (!('notifyOnPermissionChange' in data) || data.notifyOnPermissionChange is bool) &&
+          (!('autoRevokeInactiveDays' in data) || isNumberInRange(data.autoRevokeInactiveDays, 0, 3650))
+        ) || (
+          docId == 'site' &&
+          data.keys().hasOnly([
+            'maintenanceMode', 'maintenanceMessage', 'maintenanceEta',
+            'siteName', 'siteUrl', 'contactEmail', 'status',
+            'note', 'version', 'createdAt', 'updatedAt', 'updatedAtMs',
+            'updatedBy', 'updatedByEmail'
+          ]) &&
+          (!('maintenanceMode' in data) || data.maintenanceMode is bool) &&
+          (!('maintenanceMessage' in data) || validString(data.maintenanceMessage, 0, 500)) &&
+          (!('maintenanceEta' in data) || validString(data.maintenanceEta, 0, 100)) &&
+          (!('siteName' in data) || validString(data.siteName, 0, 120)) &&
+          (!('siteUrl' in data) || (data.siteUrl is string && (data.siteUrl == '' || isValidUrl(data.siteUrl)))) &&
+          (!('contactEmail' in data) || isValidEmail(data.contactEmail)) &&
+          (!('status' in data) || (data.status is string && data.status in ['live', 'maintenance', 'read_only']))
+        ) || (
+          docId == 'seo' &&
+          data.keys().hasOnly([
+            'title', 'description', 'keywords', 'canonicalUrl',
+            'ogTitle', 'ogDescription', 'ogImage', 'twitterHandle',
+            'robots', 'structuredData',
+            'note', 'version', 'createdAt', 'updatedAt', 'updatedAtMs',
+            'updatedBy', 'updatedByEmail'
+          ]) &&
+          (!('title' in data) || validString(data.title, 0, 160)) &&
+          (!('description' in data) || validString(data.description, 0, 500)) &&
+          (!('keywords' in data) || isValidList(data.keywords, 30)) &&
+          (!('canonicalUrl' in data) || (data.canonicalUrl is string && (data.canonicalUrl == '' || isValidUrl(data.canonicalUrl)))) &&
+          (!('ogTitle' in data) || validString(data.ogTitle, 0, 160)) &&
+          (!('ogDescription' in data) || validString(data.ogDescription, 0, 500)) &&
+          (!('ogImage' in data) || (data.ogImage is string && (data.ogImage == '' || isValidUrl(data.ogImage)))) &&
+          (!('twitterHandle' in data) || validString(data.twitterHandle, 0, 64)) &&
+          (!('robots' in data) || validString(data.robots, 0, 100)) &&
+          (!('structuredData' in data) || isBoundedMap(data.structuredData, 30))
+        ) || (
+          docId == 'features' &&
+          data.keys().hasOnly([
+            'flags', 'enableContactForm', 'enableLiveSync', 'enableAnalytics',
+            'enableNotifications', 'enableBackups', 'enableDrafts', 'enableMediaLibrary',
+            'note', 'version', 'createdAt', 'updatedAt', 'updatedAtMs',
+            'updatedBy', 'updatedByEmail'
+          ]) &&
+          (!('flags' in data) || isBoundedMap(data.flags, 50)) &&
+          (!('enableContactForm' in data) || data.enableContactForm is bool) &&
+          (!('enableLiveSync' in data) || data.enableLiveSync is bool) &&
+          (!('enableAnalytics' in data) || data.enableAnalytics is bool) &&
+          (!('enableNotifications' in data) || data.enableNotifications is bool) &&
+          (!('enableBackups' in data) || data.enableBackups is bool) &&
+          (!('enableDrafts' in data) || data.enableDrafts is bool) &&
+          (!('enableMediaLibrary' in data) || data.enableMediaLibrary is bool)
+        )
+      );
+    }
+
+    function isValidIntegration(data, id) {
+      // Non-secret configuration/status metadata only — never store API keys or tokens here.
+      let allowedKeys = [
+        'name', 'provider', 'category', 'enabled', 'status', 'endpoint',
+        'description', 'config', 'lastCheckAt', 'lastError',
+        'createdBy', 'createdAt', 'updatedAt', 'updatedBy'
+      ];
+      return isValidSlug(id, 1, 80) &&
+        data is map &&
+        data.keys().hasAll(['name', 'enabled']) &&
+        data.keys().hasOnly(allowedKeys) &&
+        validString(data.name, 1, 120) &&
+        (!('provider' in data) || validString(data.provider, 0, 80)) &&
+        (!('category' in data) || validString(data.category, 0, 64)) &&
+        data.enabled is bool &&
+        (!('status' in data) || (data.status is string && data.status in ['connected', 'disconnected', 'degraded', 'pending', 'error', 'disabled'])) &&
+        (!('endpoint' in data) || (data.endpoint is string && (data.endpoint == '' || isValidUrl(data.endpoint)))) &&
+        (!('description' in data) || validString(data.description, 0, 500)) &&
+        (!('config' in data) || isBoundedMap(data.config, 25)) &&
+        (!('lastCheckAt' in data) || data.lastCheckAt is timestamp) &&
+        (!('lastError' in data) || validString(data.lastError, 0, 500)) &&
+        (!('createdBy' in data) || validString(data.createdBy, 1, 128)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp) &&
+        (!('updatedBy' in data) || (validString(data.updatedBy, 1, 128) && data.updatedBy == request.auth.uid));
+    }
+
+    // ===============================================================
+    // Canonical Collection Rules
+    // ===============================================================
+
+    // 1. Portal user profiles & RBAC authority source (contains PII)
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isActiveSuperAdmin();
+
+      // Strictly active Super Admin only (or Admin SDK). Zero self-registration.
+      allow create: if isActiveSuperAdmin() &&
+        isValidUser(request.resource.data, uid) &&
+        (!('createdBy' in request.resource.data) || request.resource.data.createdBy == request.auth.uid) &&
+        (!('createdAt' in request.resource.data) || isRecent(request.resource.data.createdAt)) &&
+        (!('updatedAt' in request.resource.data) || isRecent(request.resource.data.updatedAt));
+
+      // Super Admin may update any user (cannot demote/deactivate/suspend self).
+      // Active owner (not in lockdown) may update ONLY safe personal profile fields.
+      allow update: if isValidUser(request.resource.data, uid) &&
+        isUpdatedAtValidOnUpdate() &&
+        (
+          (
+            isActiveSuperAdmin() &&
+            areImmutableFieldsUnchanged(['uid', 'createdAt', 'createdBy']) &&
+            (
+              request.auth.uid != uid || (
+                request.resource.data.role == 'super_admin' &&
+                request.resource.data.active == true &&
+                (!('status' in request.resource.data) || request.resource.data.status == 'active')
+              )
+            )
+          ) || (
+            isOwner(uid) &&
+            isActive() &&
+            !isLockdownActive() &&
+            areImmutableFieldsUnchanged([
+              'uid', 'email', 'role', 'active', 'status',
+              'permissions', 'permissionsMatrix', 'permissionExpiry',
+              'createdAt', 'createdBy', 'notes', 'provider'
+            ]) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'displayName', 'mobile', 'altMobile', 'designation', 'department',
+              'bio', 'language', 'timezone', 'photoURL', 'preferences',
+              'updatedAt', 'lastLoginAt', 'phoneVerified', 'mfaEnabled'
+            ])
+          )
+        );
+
+      allow delete: if isActiveSuperAdmin() && request.auth.uid != uid;
+    }
+
+    // 2. Per-user device sessions
+    match /sessions/{uid}/devices/{sessionId} {
+      allow read: if isOwner(uid) || isActiveSuperAdmin();
+
+      allow create: if isValidSession(request.resource.data, uid, sessionId) &&
+        (!('createdAt' in request.resource.data) || isRecent(request.resource.data.createdAt)) &&
+        (
+          isActiveSuperAdmin() ||
+          (isOwner(uid) && isActive() && request.resource.data.uid == request.auth.uid)
+        );
+
+      allow update: if isValidSession(request.resource.data, uid, sessionId) &&
+        areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+        isUpdatedAtValidOnUpdate() &&
+        (
+          isActiveSuperAdmin() ||
+          (
+            isOwner(uid) &&
+            isActive() &&
+            request.resource.data.uid == request.auth.uid &&
+            // Owner may revoke own session (false -> true), never un-revoke (true -> false)
+            (
+              resource.data.get('revoked', false) == false ||
+              request.resource.data.get('revoked', false) == true
+            ) &&
+            (!('revokedBy' in request.resource.data) ||
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['revokedBy']) ||
+              request.resource.data.revokedBy == request.auth.uid)
+          )
+        );
+
+      allow delete: if (isOwner(uid) && isActive()) || isActiveSuperAdmin();
+    }
+
+    // 3. Portfolio CMS content (ONLY 'public' doc is publicly readable)
+    match /siteContent/{docId} {
+      allow read: if docId == 'public' ||
+        isActiveSuperAdmin() ||
+        isActiveDeveloper() ||
+        hasPerm('website_content', 'view') ||
+        hasLegacyContentPerm('editContent');
+
+      allow create: if isValidSiteContent(request.resource.data, docId) &&
+        (!('createdAt' in request.resource.data) || isRecent(request.resource.data.createdAt)) &&
+        (!('updatedAt' in request.resource.data) || isRecent(request.resource.data.updatedAt)) &&
+        (
+          (
+            docId == 'public' && (
+              isActiveSuperAdmin() ||
+              isActiveDeveloper() ||
+              hasPerm('website_content', 'publish') ||
+              hasLegacyContentPerm('publishContent')
+            )
+          ) || (
+            docId != 'public' && (
+              isActiveSuperAdmin() ||
+              isActiveDeveloper() ||
+              hasPerm('website_content', 'edit') ||
+              hasPerm('website_content', 'create') ||
+              hasLegacyContentPerm('editContent')
+            )
+          )
+        );
+
+      allow update: if isValidSiteContent(request.resource.data, docId) &&
+        areImmutableFieldsUnchanged(['createdAt']) &&
+        isUpdatedAtValidOnUpdate() &&
+        (
+          (
+            docId == 'public' && (
+              isActiveSuperAdmin() ||
+              isActiveDeveloper() ||
+              hasPerm('website_content', 'publish') ||
+              hasLegacyContentPerm('publishContent')
+            )
+          ) || (
+            docId != 'public' && (
+              isActiveSuperAdmin() ||
+              isActiveDeveloper() ||
+              hasPerm('website_content', 'edit') ||
+              hasPerm('website_content', 'create') ||
+              hasLegacyContentPerm('editContent')
+            )
+          )
+        );
+
+      allow delete: if isActiveSuperAdmin() && docId != 'public';
+    }
+
+    // 4. Immutable CMS version snapshots
+    match /siteContentVersions/{verId} {
+      allow read: if isActiveSuperAdmin() ||
+        isActiveDeveloper() ||
+        hasPerm('website_content', 'view');
+
+      allow create: if (
+          isActiveSuperAdmin() ||
+          isActiveDeveloper() ||
+          hasPerm('website_content', 'publish')
+        ) &&
+        isValidSiteContentVersion(request.resource.data, verId);
+
+      allow update, delete: if false;
+    }
+
+    // 5. Immutable permission change history
+    match /permissionHistory/{id} {
+      allow read: if isActiveSuperAdmin();
+
+      allow create: if isActiveSuperAdmin() &&
+        isValidPermissionHistory(request.resource.data);
+
+      allow update, delete: if false;
+    }
+
+    // 6. Permission / access requests workflow
+    match /accessRequests/{id} {
+      allow read: if isActiveSuperAdmin() ||
+        (isAuthenticated() && resource.data.requesterUid == request.auth.uid);
+
+      allow create: if isActive() &&
+        isValidAccessRequest(request.resource.data) &&
+        request.resource.data.requesterUid == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        (!('createdAt' in request.resource.data) || isRecent(request.resource.data.createdAt)) &&
+        (!('updatedAt' in request.resource.data) || isRecent(request.resource.data.updatedAt));
+
+      allow update: if isActiveSuperAdmin() &&
+        isValidAccessRequest(request.resource.data) &&
+        isValidAccessRequestTransition(resource.data.status, request.resource.data.status) &&
+        areImmutableFieldsUnchanged([
+          'requesterUid', 'requesterEmail', 'module', 'requestedModule',
+          'actions', 'requestedActions', 'reason', 'createdAt'
+        ]) &&
+        (!('reviewedBy' in request.resource.data) ||
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['reviewedBy']) ||
+          request.resource.data.reviewedBy == request.auth.uid) &&
+        isUpdatedAtValidOnUpdate();
+
+      allow delete: if isActiveSuperAdmin();
+    }
+
+    // 7. Invitations (strictly Super Admin only)
+    match /invitations/{id} {
+      allow read: if isActiveSuperAdmin();
+
+      allow create: if isActiveSuperAdmin() &&
+        isValidInvitation(request.resource.data) &&
+        (!('createdBy' in request.resource.data) || request.resource.data.createdBy == request.auth.uid) &&
+        (!('createdAt' in request.resource.data) || isRecent(request.resource.data.createdAt)) &&
+        (!('updatedAt' in request.resource.data) || isRecent(request.resource.data.updatedAt));
+
+      allow update: if isActiveSuperAdmin() &&
+        isValidInvitation(request.resource.data) &&
+        areImmutableFieldsUnchanged(['email', 'createdAt', 'createdBy']) &&
+        isUpdatedAtValidOnUpdate();
+
+      allow delete: if isActiveSuperAdmin();
+    }
+
+    // 8. Immutable append-only audit log
+    match /auditLogs/{id} {
+      allow read: if isActiveSuperAdmin();
+
+      allow create: if isActive() &&
+        isValidAuditLog(request.resource.data);
+
+      allow update, delete: if false;
+    }
+
+    // 9. Immutable security events log
+    match /securityEvents/{id} {
+      allow read: if isActiveSuperAdmin() || isActiveDeveloper();
+
+      allow create: if isActive() &&
+        isValidSecurityEvent(request.resource.data);
+
+      allow update, delete: if false;
+    }
+
+    // 10. Notifications
+    match /notifications/{id} {
+      allow read: if isActiveSuperAdmin() ||
+        isActiveDeveloper() ||
+        (
+          isActiveAdmin() && (
+            resource.data.get('recipientUid', '') == request.auth.uid ||
+            resource.data.get('audience', '') == 'all' ||
+            resource.data.get('audience', '') == 'admin'
+          )
+        );
+
+      allow create: if (
+          isActiveSuperAdmin() ||
+          isActiveDeveloper() ||
+          hasPerm('notifications', 'manage')
+        ) &&
+        isValidNotification(request.resource.data) &&
+        (!('createdBy' in request.resource.data) || request.resource.data.createdBy == request.auth.uid) &&
+        (!('createdAt' in request.resource.data) || isRecent(request.resource.data.createdAt));
+
+      allow update: if isValidNotification(request.resource.data) && (
+        (
+          isActiveSuperAdmin() &&
+          areImmutableFieldsUnchanged(['createdAt', 'createdBy'])
+        ) || (
+          isActive() &&
+          resource.data.get('recipientUid', '') == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt', 'readBy']) &&
+          (!('readBy' in request.resource.data) || request.resource.data.readBy == request.auth.uid) &&
+          (!('readAt' in request.resource.data) || isRecent(request.resource.data.readAt))
+        )
+      );
+
+      allow delete: if isActiveSuperAdmin();
+    }
+
+    // 11. Contact inquiries (contains visitor PII; public form uses Netlify Admin SDK)
+    match /contactInquiries/{id} {
+      allow read: if isActiveSuperAdmin() || hasPerm('contact_inquiries', 'view');
+
+      allow create: if isActiveSuperAdmin() &&
+        isValidContactInquiry(request.resource.data) &&
+        (!('createdAt' in request.resource.data) || isRecent(request.resource.data.createdAt));
+
+      allow update: if (
+          isActiveSuperAdmin() ||
+          hasPerm('contact_inquiries', 'edit') ||
+          hasPerm('contact_inquiries', 'manage')
+        ) &&
+        isValidContactInquiry(request.resource.data) &&
+        areImmutableFieldsUnchanged(['name', 'email', 'phone', 'topic', 'subject', 'message', 'source', 'createdAt']) &&
+        (!('updatedBy' in request.resource.data) ||
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedBy']) ||
+          request.resource.data.updatedBy == request.auth.uid) &&
+        isUpdatedAtValidOnUpdate();
+
+      allow delete: if isActiveSuperAdmin() ||
+        hasPerm('contact_inquiries', 'delete') ||
+        hasPerm('contact_inquiries', 'manage');
+    }
+
+    // 12. Media library metadata
+    match /mediaAssets/{id} {
+      allow read: if isActiveSuperAdmin() ||
+        isActiveDeveloper() ||
+        hasPerm('media', 'view');
+
+      allow create: if (
+          isActiveSuperAdmin() ||
+          isActiveDeveloper() ||
+          hasPerm('media', 'create')
+        ) &&
+        isValidMediaAsset(request.resource.data) &&
+        (!('uploadedBy' in request.resource.data) || request.resource.data.uploadedBy == request.auth.uid) &&
+        (!('createdAt' in request.resource.data) || isRecent(request.resource.data.createdAt)) &&
+        (!('updatedAt' in request.resource.data) || isRecent(request.resource.data.updatedAt));
+
+      allow update: if (
+          isActiveSuperAdmin() ||
+          isActiveDeveloper() ||
+          hasPerm('media', 'edit') ||
+          hasPerm('media', 'manage')
+        ) &&
+        isValidMediaAsset(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt', 'uploadedBy']) &&
+        isUpdatedAtValidOnUpdate();
+
+      allow delete: if isActiveSuperAdmin() ||
+        isActiveDeveloper() ||
+        hasPerm('media', 'delete') ||
+        hasPerm('media', 'manage');
+    }
+
+    // 13. Backups (non-deletable via client rules)
+    match /backups/{id} {
+      allow read: if isActiveSuperAdmin() || isActiveDeveloper();
+
+      allow create: if (isActiveSuperAdmin() || isActiveDeveloper()) &&
+        isValidBackup(request.resource.data) &&
+        (!('createdBy' in request.resource.data) || request.resource.data.createdBy == request.auth.uid) &&
+        (!('createdAt' in request.resource.data) || isRecent(request.resource.data.createdAt));
+
+      allow update: if isActiveSuperAdmin() &&
+        isValidBackup(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt', 'createdBy']);
+
+      allow delete: if false;
+    }
+
+    // 14. Deployments
+    match /deployments/{id} {
+      allow read: if isActiveSuperAdmin() || isActiveDeveloper();
+
+      allow create: if (isActiveDeveloper() || isActiveSuperAdmin()) &&
+        isValidDeployment(request.resource.data) &&
+        (!('triggeredBy' in request.resource.data) || request.resource.data.triggeredBy == request.auth.uid) &&
+        (!('createdAt' in request.resource.data) || isRecent(request.resource.data.createdAt)) &&
+        (!('updatedAt' in request.resource.data) || isRecent(request.resource.data.updatedAt));
+
+      allow update: if (isActiveDeveloper() || isActiveSuperAdmin()) &&
+        isValidDeployment(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt', 'triggeredBy']) &&
+        isUpdatedAtValidOnUpdate();
+
+      allow delete: if isActiveSuperAdmin();
+    }
+
+    // 15. Immutable system logs (no secrets)
+    match /systemLogs/{id} {
+      allow read: if isActiveSuperAdmin() || isActiveDeveloper();
+
+      allow create: if isActive() &&
+        isValidSystemLog(request.resource.data);
+
+      allow update, delete: if false;
+    }
+
+    // 16. System configuration ('site' and 'seo' are intentionally public non-secret metadata)
+    match /systemConfig/{docId} {
+      allow read: if docId in ['site', 'seo'] ||
+        (docId in ['adminPolicies', 'security', 'features'] && (isActiveSuperAdmin() || isActiveDeveloper()));
+
+      allow create: if isValidSystemConfig(request.resource.data, docId) &&
+        (!('createdAt' in request.resource.data) || isRecent(request.resource.data.createdAt)) &&
+        (!('updatedAt' in request.resource.data) || isRecent(request.resource.data.updatedAt)) &&
+        (
+          (docId in ['adminPolicies', 'security'] && isActiveSuperAdmin()) ||
+          (docId in ['site', 'seo', 'features'] && (isActiveSuperAdmin() || isActiveDeveloper()))
+        );
+
+      allow update: if isValidSystemConfig(request.resource.data, docId) &&
+        areImmutableFieldsUnchanged(['createdAt']) &&
+        isUpdatedAtValidOnUpdate() &&
+        (
+          (docId in ['adminPolicies', 'security'] && isActiveSuperAdmin()) ||
+          (docId in ['site', 'seo', 'features'] && (isActiveSuperAdmin() || isActiveDeveloper()))
+        );
+
+      allow delete: if false;
+    }
+
+    // 17. Integrations metadata (no API keys or secrets)
+    match /integrations/{id} {
+      allow read: if isActiveDeveloper() || isActiveSuperAdmin();
+
+      allow create: if (isActiveDeveloper() || isActiveSuperAdmin()) &&
+        isValidIntegration(request.resource.data, id) &&
+        (!('createdBy' in request.resource.data) || request.resource.data.createdBy == request.auth.uid) &&
+        (!('createdAt' in request.resource.data) || isRecent(request.resource.data.createdAt)) &&
+        (!('updatedAt' in request.resource.data) || isRecent(request.resource.data.updatedAt));
+
+      allow update: if (isActiveDeveloper() || isActiveSuperAdmin()) &&
+        isValidIntegration(request.resource.data, id) &&
+        areImmutableFieldsUnchanged(['createdAt', 'createdBy']) &&
+        isUpdatedAtValidOnUpdate();
+
+      allow delete: if isActiveDeveloper() || isActiveSuperAdmin();
+    }
+
+    // 18. Default deny all other paths and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

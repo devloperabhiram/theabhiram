@@ -1,0 +1,37 @@
+services:
+  portfolio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: abhiram-portfolio
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+  # Optional PostgreSQL blueprint — uncomment only when wiring a dedicated backend API.
+  # postgres:
+  #   image: postgres:16-alpine
+  #   environment:
+  #     POSTGRES_DB: ${POSTGRES_DB:-portfolio}
+  #     POSTGRES_USER: ${POSTGRES_USER:-portfolio_user}
+  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-in-env}
+  #   volumes:
+  #     - pgdata:/var/lib/postgresql/data
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-portfolio_user}"]
+  #     interval: 10s
+  #     timeout: 3s
+  #     retries: 5
+  #
+  # volumes:
+  #   pgdata:

@@ -1,0 +1,19 @@
+{
+  "name": "abhiram-behera-portfolio",
+  "version": "2.1.0",
+  "private": true,
+  "description": "Light Liquid Glass engineering portfolio for Abhiram Behera (Founder of AYTIN) — static HTML/JS with compiled Tailwind CSS v4",
+  "scripts": {
+    "build:css": "tailwindcss -i ./src/input.css -o ./css/tailwind.css --minify",
+    "watch:css": "tailwindcss -i ./src/input.css -o ./css/tailwind.css --watch",
+    "build": "npm run build:css",
+    "check:js": "node --check js/data.js && node --check js/motion.js && node --check js/journey.js && node --check js/skills.js && node --check js/projects.js && node --check js/command.js && node --check js/contact.js && node --check js/app.js && node --check js/firebase-config.js && node --check js/live-sync.js && node --check portal/core/rbac.js && node --check portal/core/ui.js && node --check portal/core/firebase-client.js && node --check portal/core/profile-module.js && node --check portal/core/panel-shell.js && node --check portal/core/content-modules.js && node --check portal/panels/super-admin.js && node --check portal/panels/developer.js && node --check portal/panels/admin.js && node --check netlify/functions/contact.js && node --check netlify/functions/admin-users.js && node --check netlify/functions/system-health.js && node --check api/contact.js && node --check api/admin-users.js && node --check api/system-health.js"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.7.0"
+  }
+}
